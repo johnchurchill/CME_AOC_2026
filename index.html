@@ -2,370 +2,372 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Advent of Code 2026 — Day 1: Dusty Shed</title>
-<meta name="description" content="An interactive animation and game for Advent of Code 2026 Day 1: find the three most common IDs and multiply them.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TOP 3 RUN — CME AOC 2026 · Advent of Code Day 1</title>
+<meta name="description" content="A fullscreen driving game for Advent of Code 2026 Day 1. Collect the crates, find the three most common IDs, multiply them. Built with AI.">
 <style>
-  :root{
-    --bg:#10151d; --panel:#18202c; --panel2:#1f2938; --ink:#eef3f7; --muted:#9fb0c0;
-    --red:#e4574d; --green:#43b581; --gold:#f2c14e; --blue:#57a7e8; --purple:#a78bfa;
-    --line:#2c394c; --crate:#b7793c; --crate2:#8f5a27;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#26364d 0,var(--bg) 55%);color:var(--ink);
-       font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
-  a{color:var(--gold)}
-  header{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
-  .kicker{letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-size:12px;font-weight:700}
-  h1{margin:6px 0 8px;font-size:clamp(30px,5vw,52px);line-height:1}
-  .sub{color:var(--muted);max-width:760px;line-height:1.55}
-  .wrap{max-width:1180px;margin:0 auto;padding:16px 20px 36px;display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
-  @media(max-width:900px){.wrap{grid-template-columns:1fr}}
-  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
-  .card h2{margin:0 0 10px;font-size:18px}
-  .card h3{margin:16px 0 8px;font-size:15px}
-  button,select,input[type=range]{font:inherit}
-  button{background:#2a3850;color:var(--ink);border:1px solid #3b4f6d;border-radius:10px;padding:9px 13px;cursor:pointer;font-weight:650}
-  button:hover{filter:brightness(1.15)} button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:var(--red);border-color:#ff7a70}
-  button.good{background:var(--green);border-color:#6bd3a3;color:#07130d}
-  button.gold{background:var(--gold);border-color:#ffe08a;color:#241a00}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .row + .row{margin-top:10px}
-  label.small{font-size:13px;color:var(--muted)}
-  textarea{width:100%;min-height:92px;background:#0d1219;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
-  /* Stage */
-  #stage{position:relative;height:360px;overflow:hidden;border-radius:14px;background:
-    linear-gradient(180deg,rgba(255,255,255,.04),transparent 40%),
-    repeating-linear-gradient(90deg,#141c28 0 46px,#131a26 46px 48px),
-    linear-gradient(180deg,#1a2434,#111722);border:1px solid var(--line)}
-  #stage:before{content:"🚂  THE CHRISTMAS TRAIN IS WAITING…";position:absolute;left:12px;top:10px;font-size:12px;letter-spacing:.08em;color:#c9d6e3;opacity:.8}
-  .shelf{position:absolute;left:0;right:0;bottom:54px;height:8px;background:#34465e}
-  .floor{position:absolute;left:0;right:0;bottom:0;height:54px;background:repeating-linear-gradient(90deg,#6b4a29 0 54px,#5d3f23 54px 56px);border-top:4px solid #7c5833}
-  .crate{position:absolute;width:74px;height:64px;border-radius:7px;background:linear-gradient(145deg,#d99a4e,var(--crate) 55%,var(--crate2));
-    border:3px solid #6f431d;color:#1d1200;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    font-weight:900;box-shadow:0 10px 18px rgba(0,0,0,.35);will-change:transform,opacity}
-  .crate .id{font-size:26px;line-height:1}.crate .tag{font-size:10px;letter-spacing:.12em;opacity:.75}
-  .crate.falling{animation:drop .95s cubic-bezier(.2,.8,.35,1) forwards}
-  @keyframes drop{0%{transform:translateY(-330px) rotate(-5deg);opacity:0}10%{opacity:1}
-    52%{transform:translateY(218px) rotate(3deg)}64%{transform:translateY(158px) rotate(-6deg)}
-    76%{transform:translateY(218px) rotate(2deg)}86%{transform:translateY(188px) rotate(-2deg)}
-    94%{transform:translateY(218px) rotate(1deg)}100%{transform:translateY(218px) rotate(0)}}
-  .shard{position:absolute;border-radius:3px;background:linear-gradient(145deg,#d99a4e,#8f5a27);
-    border:2px solid #6f431d;box-shadow:0 4px 8px rgba(0,0,0,.35);will-change:transform,opacity;pointer-events:none}
-  .shard.label{display:flex;align-items:center;justify-content:center;color:#1d1200;font-weight:900;background:linear-gradient(145deg,#f0b264,#b7793c)}
-  .dust{position:absolute;width:54px;height:22px;border-radius:50%;background:radial-gradient(ellipse,rgba(210,190,160,.55),transparent 70%);
-    pointer-events:none;animation:dustpuff .55s ease-out forwards}
-  @keyframes dustpuff{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.9);opacity:0}}
-  #stage.shake{animation:shake .28s linear}
-  @keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-4px,2px)}45%{transform:translate(4px,-2px)}70%{transform:translate(-3px,-1px)}85%{transform:translate(2px,1px)}}
-  .binrow{position:absolute;left:10px;right:10px;bottom:66px;display:flex;gap:8px;justify-content:center;pointer-events:none}
-  .bin{min-width:58px;text-align:center;background:rgba(0,0,0,.28);border:1px dashed #4b607c;border-radius:10px;padding:5px 4px;font-size:12px;color:var(--muted)}
-  .bin b{display:block;color:var(--ink);font-size:16px}
-  .bin.hot{border-color:var(--gold);color:var(--gold)} .bin.hot b{color:var(--gold)}
-  /* Race bars */
-  .bar-row{display:grid;grid-template-columns:58px 1fr 34px;gap:10px;align-items:center;margin:9px 0}
-  .bar-id{font-weight:900;font-size:18px;text-align:center;background:#0d1219;border:1px solid var(--line);border-radius:9px;padding:7px 0}
-  .bar-track{height:24px;background:#0d1219;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-  .bar-fill{height:100%;width:0%;border-radius:999px;transition:width .45s ease}
-  .bar-count{font-weight:800;color:var(--muted);text-align:right}
-  .top .bar-id{border-color:var(--gold);color:var(--gold)} .top .bar-count{color:var(--gold)}
-  .c0{background:var(--red)}.c1{background:var(--gold)}.c2{background:var(--green)}.c3{background:var(--blue)}.c4{background:var(--purple)}.c5{background:#f07ab0}.c6{background:#39c2c9}.c7{background:#a3c14a}
-  /* Answer / game */
-  .chips{display:flex;gap:8px;flex-wrap:wrap}
-  .chip{border-radius:999px;padding:9px 14px}
-  .chip.sel{background:var(--gold);color:#241a00;border-color:#ffe08a}
-  .big{font-size:30px;font-weight:900;letter-spacing:.02em}
-  .muted{color:var(--muted);line-height:1.55}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
-  .product{background:#0d1219;border:1px solid var(--line);border-radius:12px;padding:13px;text-align:center}
-  .stars{font-size:28px;letter-spacing:.15em;color:var(--gold);min-height:36px;text-align:center}
-  .pill{display:inline-block;padding:3px 9px;border-radius:999px;background:#0d1219;border:1px solid var(--line);color:var(--muted);font-size:12px}
-  details{background:#0d1219;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
-  pre{overflow:auto;margin:8px 0 0} code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
-  footer{max-width:1180px;margin:0 auto;padding:0 20px 30px;color:var(--muted);font-size:13px;line-height:1.6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0b0714;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#fff}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  .topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:14px 16px;gap:10px}
+  .stat{background:rgba(5,5,15,.55);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 13px;backdrop-filter:blur(4px)}
+  .stat .k{font-size:10px;letter-spacing:.18em;opacity:.75;text-transform:uppercase}
+  .stat .v{font-size:22px;font-weight:900;line-height:1.05}
+  #soundBtn{pointer-events:auto;cursor:pointer;background:rgba(5,5,15,.55);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:10px 13px;font-size:17px}
+  #tally{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+  .chip{background:rgba(5,5,15,.6);border:2px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-weight:800;font-size:15px;backdrop-filter:blur(4px)}
+  .chip.leader{border-color:#ffd34d;color:#ffd34d;box-shadow:0 0 14px rgba(255,211,77,.45)}
+  .chip.pop{animation:pop .3s ease}
+  @keyframes pop{50%{transform:scale(1.3)}}
+  #combo{position:absolute;top:84px;left:50%;transform:translateX(-50%);font-size:30px;font-weight:900;color:#ffd34d;text-shadow:0 3px 14px rgba(0,0,0,.7);opacity:0;transition:opacity .2s}
+  .overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(20,8,40,.25),rgba(5,2,12,.78));padding:18px}
+  .panel{max-width:640px;width:100%;text-align:center;background:rgba(10,8,24,.72);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:30px 26px;backdrop-filter:blur(8px);box-shadow:0 30px 80px rgba(0,0,0,.6);max-height:92vh;overflow:auto}
+  .kicker{letter-spacing:.22em;font-size:12px;font-weight:800;color:#ff9d5c;text-transform:uppercase}
+  h1{font-size:clamp(44px,9vw,84px);line-height:.95;font-weight:1000;font-style:italic;letter-spacing:-.01em;
+     background:linear-gradient(180deg,#ffe259,#ffa751 55%,#ff5e8a);-webkit-background-clip:text;background-clip:text;color:transparent;
+     text-shadow:none;filter:drop-shadow(0 4px 0 rgba(90,10,60,.55))}
+  .tag{margin:12px auto 4px;font-size:clamp(16px,2.6vw,20px);line-height:1.5;color:#e8e4ff;max-width:520px}
+  .how{margin:14px auto 0;color:#bdb8e6;font-size:14px;line-height:1.6;max-width:520px}
+  .bigbtn{pointer-events:auto;margin-top:22px;background:linear-gradient(180deg,#ffb03a,#ff7847);border:none;color:#2a0e00;
+    font-size:24px;font-weight:1000;font-style:italic;border-radius:999px;padding:15px 46px;cursor:pointer;box-shadow:0 10px 30px rgba(255,120,60,.45)}
+  .bigbtn:hover{filter:brightness(1.1)}
+  .ghostbtn{margin-top:12px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:10px 22px;cursor:pointer;font-weight:700}
+  .keys{display:inline-block;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-bottom-width:3px;border-radius:7px;padding:1px 9px;font-weight:800}
+  .result-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .result-box{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 16px;min-width:180px}
+  .result-box .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+  .result-box .v{font-size:26px;font-weight:900;margin-top:3px}
+  .product{font-size:clamp(36px,7vw,56px);font-weight:1000;color:#ffd34d;margin-top:8px;text-shadow:0 4px 22px rgba(255,211,77,.35)}
+  .stars{font-size:34px;color:#ffd34d;letter-spacing:.2em;min-height:42px}
+  a{color:#ffb03a}
   .hidden{display:none!important}
+  details{text-align:left;margin:16px auto 0;max-width:520px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:11px 14px}
+  details summary{cursor:pointer;font-weight:700}
+  details p{margin-top:8px;color:#cfcbea;line-height:1.6;font-size:14px}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 </style>
 </head>
 <body>
-<header>
-  <div class="kicker">Advent of Code 2026 · Day 1</div>
-  <h1>🧹 Dusty Shed</h1>
-  <p class="sub">Hundreds of crates. Every crate is labelled with an ID. The Elves need the
-  <strong>three most common IDs</strong> — surely those are the gizmos, contraptions and apparatuses.
-  Watch the crates pile up, race the counters, then try to beat the count yourself.</p>
-  <p><span class="pill">Goal: find top 3 IDs → multiply them</span> &nbsp;<span class="pill">Example answer: 57 × 43 × 76 = 186,276</span></p>
-</header>
+<canvas id="game"></canvas>
 
-<main class="wrap">
-  <section class="card">
-    <h2>The shed</h2>
-    <div id="stage">
-      <div class="binrow" id="bins"></div>
-      <div class="shelf"></div><div class="floor"></div>
+<div class="hud">
+  <div class="topbar">
+    <div class="stat"><div class="k">Score</div><div class="v" id="score">0</div></div>
+    <div class="stat" style="text-align:center"><div class="k">Crates</div><div class="v"><span id="got">0</span> / <span id="total">21</span></div></div>
+    <button id="soundBtn" title="Sound on or off">🔊</button>
+  </div>
+  <div id="combo"></div>
+  <div id="tally"></div>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="panel">
+    <div class="kicker">CME · Advent of Code 2026 · Day 1</div>
+    <h1>TOP 3 RUN</h1>
+    <p class="tag">Crates are flying down the highway out of Chicago. Every crate carries an ID.
+    Smash through as many as you can. At the finish line we count them up:
+    the <b>three most common IDs</b>, multiplied together, are the answer.</p>
+    <p class="how"><span class="keys">◀</span> <span class="keys">▶</span> or <span class="keys">A</span> <span class="keys">D</span> to steer.
+    On a phone, hold the left or right side of the screen. That is all you need to know.</p>
+    <button class="bigbtn" id="driveBtn">🏁 DRIVE</button>
+    <p class="how">First run uses the puzzle's example data, so the finish line answer is the real one: 186,276.<br>
+    <a href="shed.html">Prefer the quiet version? The original Dusty Shed is here.</a></p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="finish">
+  <div class="panel">
+    <div class="kicker">Finish line · The count</div>
+    <div class="stars" id="stars"></div>
+    <p class="tag" id="haulLine"></p>
+    <div class="result-row">
+      <div class="result-box"><div class="k">Your top 3</div><div class="v" id="yourTop">—</div></div>
+      <div class="result-box"><div class="k">True top 3</div><div class="v" id="trueTop">—</div></div>
     </div>
-
-    <div class="row" style="margin-top:14px">
-      <button class="primary" id="playBtn">▶ Play</button>
-      <button id="stepBtn">Step crate</button>
-      <button id="resetBtn">Reset</button>
-      <button id="soundBtn">🔊 Sound: on</button>
-      <label class="small">Speed <input type="range" id="speed" min="1" max="10" value="5"></label>
-      <span class="pill" id="progress">0 / 21 crates</span>
-    </div>
-
-    <div class="row">
-      <button data-set="example" class="dataset">Use example</button>
-      <button data-set="random" class="dataset">🎲 New game round</button>
-      <button id="toggleInput">Paste my input…</button>
-    </div>
-
-    <div id="inputBox" class="hidden">
-      <h3>Your puzzle input</h3>
-      <textarea id="customInput" placeholder="Paste IDs here — one per line, spaces or commas all work"></textarea>
-      <div class="row"><button class="good" id="loadCustom">Load this input</button><span class="muted" id="loadMsg"></span></div>
-    </div>
-
-    <h3>How the count works</h3>
-    <p class="muted">One pass, one hash map. Each crate does <span class="mono">map[id] = map[id] + 1</span>.
-    That is exactly the Java idea — count first, then pick the three largest counts, remove each winner so the next one can surface, and multiply the three winning IDs.</p>
+    <div class="k" style="margin-top:16px;letter-spacing:.18em;font-size:11px;opacity:.7">TRUE TOP 3, MULTIPLIED</div>
+    <div class="product" id="product">?</div>
+    <p class="how" id="scoreLine"></p>
+    <button class="bigbtn" id="againBtn">↻ DRIVE AGAIN</button>
+    <br><button class="ghostbtn" id="exampleBtn">Replay the example data</button>
     <details>
-      <summary>The Java loop, visually</summary>
-      <pre><code>Map&lt;Long,Long&gt; map = new HashMap&lt;&gt;();
-for (long l : longs())
-    map.merge(l, 1L, Long::sum);   // count
-
-// repeat 3 times: take the ID with the LARGEST count
-long bestId = -1, bestCount = -1;
-for (long v : map.keySet())
-    if (map.get(v) &gt; bestCount) { bestCount = map.get(v); bestId = v; }
-list.add(bestId);  map.remove(bestId);
-
-long p = list.stream().reduce(1L, (a,b) -&gt; a*b);</code></pre>
+      <summary>How this solves Day 1</summary>
+      <p>The puzzle gives a list of container IDs and asks for the three IDs that appear most often, multiplied together.
+      The solution is one pass with a hash map: <code>map[id] = map[id] + 1</code> for every ID, then pick the largest
+      count three times. This game is that algorithm with a steering wheel. Every crate you smash is one
+      <code>map.merge(id, 1, Long::sum)</code>, the chips along the bottom are the map filling up live, and the
+      finish line does the pick-three-and-multiply step. Full puzzle:
+      <a href="https://adventofcode.com/2026/day/1">adventofcode.com/2026/day/1</a></p>
     </details>
-  </section>
-
-  <aside>
-    <section class="card">
-      <h2>Frequency race <span class="pill" id="modePill">counters visible</span></h2>
-      <div id="bars"></div>
-      <div class="product">
-        <div class="muted">Three most common IDs</div>
-        <div class="big" id="top3">— × — × —</div>
-        <div class="big" id="product" style="color:var(--gold)">?</div>
-      </div>
-    </section>
-
-    <section class="card" style="margin-top:16px">
-      <h2>🎮 Play it: Beat the Count</h2>
-      <p class="muted">Turn on game mode, hit Play and watch with the counters hidden.
-      When the last crate lands, pick the 3 IDs you think appeared most often.</p>
-      <div class="row">
-        <button class="gold" id="gameBtn">Start game mode</button>
-        <button id="checkBtn" disabled>Check my picks</button>
-      </div>
-      <h3>Your picks <span class="muted">(choose 3)</span></h3>
-      <div class="chips" id="chips"></div>
-      <div class="stars" id="stars"></div>
-      <p class="muted" id="verdict">Tip: in the example, 55 only shows up once. Do not let a memorable crate fool you. Frequency beats salience.</p>
-      <div class="row"><span class="pill">Rounds played: <b id="rounds">0</b></span><span class="pill">Perfect rounds: <b id="wins">0</b></span><span class="pill">Best streak: <b id="streak">0</b></span></div>
-    </section>
-  </aside>
-</main>
-
-<footer>
-  Built as a single self-contained HTML file — no libraries, no build step. Put it in a GitHub repo as
-  <span class="mono">index.html</span>, enable Pages (Settings → Pages → Deploy from branch), and share the link.
-  Puzzle: <a href="https://adventofcode.com/2026/day/1">adventofcode.com/2026/day/1</a> · Not affiliated with Advent of Code.
-</footer>
+  </div>
+</div>
 
 <script>
 "use strict";
+/* ============ Data: the puzzle, as a dataset ============ */
 const EXAMPLE=[57,57,55,57,76,78,57,45,43,78,43,76,43,78,57,45,57,76,43,43,76];
-let data=[...EXAMPLE], idx=0, counts=new Map(), timer=null, playing=false, gameMode=false, picks=new Set();
-let rounds=0, wins=0, streak=0, bestStreak=0;
-const $=s=>document.querySelector(s);
-const stage=$("#stage"), bars=$("#bars"), bins=$("#bins"), chips=$("#chips");
-const palette=["c0","c1","c2","c3","c4","c5","c6","c7"];
-const colorOf=new Map();
-function colorsFor(list){ colorOf.clear(); [...new Set(list)].sort((a,b)=>a-b).forEach((id,i)=>colorOf.set(id,palette[i%palette.length])); }
-function fmt(n){ return n.toLocaleString("en-US"); }
-
-function render(){
-  const distinct=[...new Set(data)];
-  // bins
-  bins.innerHTML=distinct.map(id=>`<div class="bin" data-bin="${id}">ID<b>${id}</b><span>${counts.get(id)||0} crates</span></div>`).join("");
-  // bars sorted by count desc, then id
-  const sorted=distinct.map(id=>({id,n:counts.get(id)||0})).sort((a,b)=>b.n-a.n||a.id-b.id);
-  const max=Math.max(1,...sorted.map(x=>x.n));
-  bars.innerHTML = gameMode && idx<data.length
-    ? `<p class="muted">🙈 Counters hidden — trust your eyes. ${data.length-idx} crates still to come.</p>`
-    : sorted.map((x,i)=>`<div class="bar-row ${idx===data.length && i<3 ? "top":""}">
-        <div class="bar-id">${x.id}</div>
-        <div class="bar-track"><div class="bar-fill ${colorOf.get(x.id)}" style="width:${x.n/max*100}%"></div></div>
-        <div class="bar-count">${x.n}</div></div>`).join("");
-  // chips
-  chips.innerHTML=distinct.sort((a,b)=>a-b).map(id=>`<button class="chip ${picks.has(id)?"sel":""}" data-chip="${id}">ID ${id}</button>`).join("");
-  chips.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.chip;
-    picks.has(id)?picks.delete(id):(picks.size<3&&picks.add(id)); render(); });
-  $("#progress").textContent=`${idx} / ${data.length} crates`;
-  $("#modePill").textContent=gameMode?"🎮 game mode":"counters visible";
-  // answer only when finished and not mid-game guessing
-  if(idx===data.length){
-    const top=sorted.slice(0,3);
-    if(!gameMode || picks.size===0 || $("#checkBtn").dataset.done==="1"){
-      $("#top3").textContent=top.map(x=>x.id).join(" × ");
-      $("#product").textContent=fmt(top.reduce((p,x)=>p*x.id,1));
-    } else { $("#top3").textContent="— × — × —"; $("#product").textContent="?"; }
-    $("#checkBtn").disabled = !(gameMode && picks.size===3);
-  } else { $("#top3").textContent="— × — × —"; $("#product").textContent="?"; $("#checkBtn").disabled=true; }
-}
-/* ---- Sound: all synthesized with Web Audio, no audio files ---- */
-let audioCtx=null, soundOn=true;
-function ensureAudio(){
-  if(!soundOn) return null;
-  try{
-    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==="suspended") audioCtx.resume();
-    return audioCtx;
-  }catch(e){ return null; }
-}
-function noiseBurst(at,dur,freq,gain,type){
-  const ctx=audioCtx; if(!ctx) return;
-  const len=Math.max(1,Math.floor(ctx.sampleRate*dur));
-  const buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
-  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
-  const src=ctx.createBufferSource(); src.buffer=buf;
-  const f=ctx.createBiquadFilter(); f.type=type||"lowpass"; f.frequency.value=freq;
-  const g=ctx.createGain(); g.gain.setValueAtTime(gain,at); g.gain.exponentialRampToValueAtTime(.001,at+dur);
-  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(at);
-}
-function thud(at,vol){
-  const ctx=audioCtx; if(!ctx) return;
-  const o=ctx.createOscillator(), g=ctx.createGain();
-  o.type="sine"; o.frequency.setValueAtTime(110,at); o.frequency.exponentialRampToValueAtTime(38,at+.16);
-  g.gain.setValueAtTime(vol,at); g.gain.exponentialRampToValueAtTime(.001,at+.18);
-  o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at+.2);
-}
-function playLand(){ if(!ensureAudio())return; const t=audioCtx.currentTime; thud(t,.5); noiseBurst(t,.12,500,.35); }
-function playBounce(){ if(!ensureAudio())return; const t=audioCtx.currentTime; thud(t,.18); noiseBurst(t,.06,700,.12); }
-function playBreak(){
-  if(!ensureAudio())return; const t=audioCtx.currentTime;
-  thud(t,.55); noiseBurst(t,.22,900,.5);
-  for(let i=0;i<5;i++){ const at=t+.03+i*.045+Math.random()*.02; noiseBurst(at,.05,2600+Math.random()*1800,.28,"highpass"); }
-  noiseBurst(t+.18,.3,350,.22);
-}
-/* ---- Crates: fall, bounce around, then smash into pieces ---- */
-function breakCrate(el,id,x){
-  const y=228, floorY=stage.clientHeight-58;
-  el.remove(); playBreak();
-  stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-  const dust=document.createElement("div"); dust.className="dust";
-  dust.style.left=(x+4)+"px"; dust.style.top=(floorY-16)+"px"; stage.appendChild(dust);
-  setTimeout(()=>dust.remove(),600);
-  const bin=bins.querySelector(`[data-bin="${id}"]`); if(bin)bin.classList.add("hot");
-  const pieces=[];
-  for(let i=0;i<8;i++){
-    const s=document.createElement("div");
-    const isLabel=i===0;
-    s.className="shard"+(isLabel?" label":"");
-    const w=isLabel?44:14+Math.random()*26, h=isLabel?26:8+Math.random()*16;
-    s.style.width=w+"px"; s.style.height=h+"px";
-    if(isLabel) s.textContent=id;
-    stage.appendChild(s);
-    pieces.push({el:s,x:x+16+Math.random()*30,y:y+20,vx:(Math.random()-.5)*7.5,vy:-(2.5+Math.random()*4.5),
-      rot:Math.random()*180,vr:(Math.random()-.5)*24,w,h,life:1});
-  }
-  const t0=performance.now();
-  (function animate(now){
-    const age=now-t0; let alive=false;
-    for(const p of pieces){
-      if(age>950){ p.el.style.opacity=Math.max(0,1-(age-950)/350); if(age<1350) alive=true; continue; }
-      alive=true;
-      p.vy+=.38; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr;
-      if(p.y+p.h>floorY){ p.y=floorY-p.h; p.vy*=-.42; p.vx*=.72; p.vr*=.6; if(Math.abs(p.vy)<.8)p.vy=0; }
-      if(p.x<2){p.x=2;p.vx*=-.6} if(p.x+p.w>stage.clientWidth-2){p.x=stage.clientWidth-2-p.w;p.vx*=-.6}
-      p.el.style.transform=`translate(${p.x}px,${p.y}px) rotate(${p.rot}deg)`;
-    }
-    if(alive) requestAnimationFrame(animate); else pieces.forEach(p=>p.el.remove());
-  })(t0);
-}
-function dropCrate(id){
-  ensureAudio();
-  const el=document.createElement("div"); el.className="crate falling";
-  el.innerHTML=`<span class="tag">CRATE</span><span class="id">${id}</span>`;
-  const x=18+Math.random()*Math.max(40,stage.clientWidth-130);
-  el.style.left=x+"px"; el.style.top="10px";
-  stage.appendChild(el);
-  setTimeout(playLand,495);
-  setTimeout(playBounce,725);
-  setTimeout(playBounce,895);
-  setTimeout(()=>{ if(el.isConnected) breakCrate(el,id,x); },985);
-}
-function step(){
-  if(idx>=data.length){ pause(); onFinish(); return; }
-  const id=data[idx++]; counts.set(id,(counts.get(id)||0)+1); dropCrate(id); render();
-  if(idx>=data.length){ pause(); onFinish(); }
-}
-function onFinish(){
-  $("#playBtn").textContent="▶ Play again";
-  if(gameMode){ $("#verdict").textContent="All crates counted — in secret. Pick your 3 IDs, then Check my picks."; $("#stars").textContent=""; }
-  render();
-}
-function pause(){ playing=false; clearInterval(timer); timer=null; $("#playBtn").textContent= idx>=data.length?"▶ Play again":"▶ Play"; }
-function play(){
-  if(idx>=data.length) reset(false);
-  if(playing){ pause(); return; }
-  playing=true; $("#playBtn").textContent="⏸ Pause";
-  const tick=()=>{ if(!playing)return; step(); };
-  clearInterval(timer); timer=setInterval(tick, 720-(+$("#speed").value*62));
-}
-function reset(clearGame=true){
-  pause(); idx=0; counts=new Map(); stage.querySelectorAll(".crate,.shard,.dust").forEach(e=>e.remove());
-  if(clearGame){ picks.clear(); $("#checkBtn").dataset.done=""; $("#stars").textContent=""; }
-  colorsFor(data); render();
-}
-function load(list,msg){ data=list; gameMode=false; $("#gameBtn").textContent="Start game mode"; reset(); if(msg)$("#loadMsg").textContent=msg; }
+const SIGNS=["CME","ES · NQ · CL · GC","TOP 3 RUN","141 W JACKSON","GLOBEX","CORN · GOLD · OIL","CHICAGO","DAY 1"];
+const COLORS={}; const PALETTE=["#e4574d","#f2c14e","#43b581","#57a7e8","#a78bfa","#f07ab0","#39c2c9","#a3c14a"];
+function assignColors(list){ [...new Set(list)].sort((a,b)=>a-b).forEach((id,i)=>COLORS[id]=PALETTE[i%PALETTE.length]); }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function randomRound(){
   const ids=new Set(); while(ids.size<6) ids.add(10+Math.floor(Math.random()*89));
-  const weights=[6,5,4,3,2,1]; let list=[];
-  [...ids].forEach((id,i)=>{ for(let k=0;k<weights[i];k++) list.push(id); });
+  const w=[7,6,5,3,2,1], list=[];
+  [...ids].forEach((id,i)=>{ for(let k=0;k<w[i];k++) list.push(id); });
   return shuffle(list);
 }
-document.querySelectorAll(".dataset").forEach(b=>b.onclick=()=>{
-  if(b.dataset.set==="example") load([...EXAMPLE]);
-  else load(randomRound());
-});
-$("#playBtn").onclick=play; $("#stepBtn").onclick=()=>{ pause(); step(); }; $("#resetBtn").onclick=()=>reset();
-$("#soundBtn").onclick=()=>{ soundOn=!soundOn; $("#soundBtn").textContent=soundOn?"🔊 Sound: on":"🔇 Sound: off"; if(soundOn){ ensureAudio(); playBreak(); } };
-$("#speed").oninput=()=>{ if(playing){ pause(); play(); } };
-$("#toggleInput").onclick=()=>$("#inputBox").classList.toggle("hidden");
-$("#loadCustom").onclick=()=>{
-  const nums=($("#customInput").value.match(/-?\d+/g)||[]).map(Number);
-  if(nums.length<3){ $("#loadMsg").textContent="Need at least 3 IDs."; return; }
-  if(new Set(nums).size<3){ $("#loadMsg").textContent="Need at least 3 different IDs."; return; }
-  load(nums,`Loaded ${nums.length} IDs, ${new Set(nums).size} distinct.`);
-};
-$("#gameBtn").onclick=()=>{
-  gameMode=!gameMode;
-  $("#gameBtn").textContent=gameMode?"Exit game mode":"Start game mode";
-  if(gameMode && idx===0) $("#verdict").textContent="Game on. Hit Play, watch the crates, keep a mental tally.";
-  if(!gameMode) $("#checkBtn").dataset.done="";
-  render();
-};
-$("#checkBtn").onclick=()=>{
-  const truth=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,3).map(x=>x[0]);
-  const hits=truth.filter(id=>picks.has(id)).length;
-  rounds++; if(hits===3){ wins++; streak++; bestStreak=Math.max(bestStreak,streak); } else streak=0;
-  $("#rounds").textContent=rounds; $("#wins").textContent=wins; $("#streak").textContent=bestStreak;
-  $("#stars").textContent="★".repeat(hits)+"☆".repeat(3-hits);
-  $("#checkBtn").dataset.done="1";
-  $("#verdict").innerHTML = hits===3
-    ? `Perfect. The top three are <b>${truth.join(", ")}</b> and ${truth.join(" × ")} = <b>${fmt(truth.reduce((a,b)=>a*b,1))}</b>. The train can leave. 🚂`
-    : `You found ${hits} of the top three. The real three are <b>${truth.join(", ")}</b> — product <b>${fmt(truth.reduce((a,b)=>a*b,1))}</b>. Watch the rare crates: they are loud, not common.`;
-  render();
-};
-reset();
+const fmt=n=>n.toLocaleString("en-US");
+function top3(counts){ return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,3); }
+
+/* ============ Sound: synthesized, no files ============ */
+let AC=null, soundOn=true, engine=null;
+function ac(){ if(!soundOn) return null; try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==="suspended")AC.resume(); return AC; }catch(e){ return null; } }
+function noise(at,dur,freq,gain,type){ const c=AC; if(!c)return; const len=Math.floor(c.sampleRate*dur), buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+  const s=c.createBufferSource(); s.buffer=buf; const f=c.createBiquadFilter(); f.type=type||"lowpass"; f.frequency.value=freq;
+  const g=c.createGain(); g.gain.setValueAtTime(gain,at); g.gain.exponentialRampToValueAtTime(.001,at+dur);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(at); }
+function tone(at,f0,f1,dur,gain,type){ const c=AC; if(!c)return; const o=c.createOscillator(), g=c.createGain();
+  o.type=type||"sine"; o.frequency.setValueAtTime(f0,at); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),at+dur);
+  g.gain.setValueAtTime(gain,at); g.gain.exponentialRampToValueAtTime(.001,at+dur); o.connect(g); g.connect(c.destination); o.start(at); o.stop(at+dur+.02); }
+function sndCollect(combo){ if(!ac())return; const t=AC.currentTime; tone(t,120,40,.16,.5); noise(t,.18,900,.45);
+  for(let i=0;i<4;i++) noise(t+.02+i*.04,.05,2400+Math.random()*1600,.22,"highpass");
+  tone(t+.05,520+combo*40,880+combo*60,.12,.16,"triangle"); }
+function sndMiss(){ if(!ac())return; const t=AC.currentTime; noise(t,.22,400,.14); }
+function sndBell(){ if(!ac())return; const t=AC.currentTime; [660,880,990,1320].forEach((f,i)=>tone(t+i*.13,f,f,.35,.2,"triangle")); }
+function engineStart(){ if(!ac()||engine) return; const o=AC.createOscillator(), g=AC.createGain(), f=AC.createBiquadFilter();
+  o.type="sawtooth"; o.frequency.value=58; f.type="lowpass"; f.frequency.value=320; g.gain.value=.045;
+  o.connect(f); f.connect(g); g.connect(AC.destination); o.start(); engine={o,g}; }
+function engineSet(speed,steer){ if(engine){ engine.o.frequency.value=52+speed*46+Math.abs(steer)*7; } }
+function engineStop(){ if(engine){ try{engine.o.stop()}catch(e){} engine=null; } }
+
+/* ============ Game state ============ */
+const cv=document.getElementById("game"), ctx=cv.getContext("2d");
+let W=0,H=0,horizon=0;
+function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight; horizon=H*0.40; }
+addEventListener("resize",resize); resize();
+
+let state="menu";           // menu | playing | finished
+let dataset=[...EXAMPLE], queue=[], active=[], particles=[], popups=[];
+let counts=new Map(), haul=new Map(), spawned=0, collected=0, missed=0, score=0, combo=0, bestCombo=0;
+let carX=0, carVX=0, travel=0, spawnTimer=0, signTimer=0, signs=[], elapsed=0, last=0;
+const keys={};
+addEventListener("keydown",e=>{ keys[e.key.toLowerCase()]=true; if(["arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault(); });
+addEventListener("keyup",e=>{ keys[e.key.toLowerCase()]=false; });
+let touchSide=0;
+cv.addEventListener("pointerdown",e=>{ touchSide=e.clientX<W/2?-1:1; });
+addEventListener("pointerup",()=>touchSide=0);
+
+/* skyline, generated once */
+const skyline=[]; { let x=0; while(x<2400){ const w=50+Math.random()*90, h=60+Math.random()*190; skyline.push({x,w,h,win:Math.random()}); x+=w+6; } }
+
+function startRun(data){
+  dataset=data; queue=[...data]; assignColors(data);
+  counts=new Map(); data.forEach(id=>counts.set(id,(counts.get(id)||0)+1));
+  haul=new Map(); active=[]; particles=[]; popups=[]; signs=[];
+  spawned=0; collected=0; missed=0; score=0; combo=0; bestCombo=0; carX=0; carVX=0; elapsed=0; spawnTimer=.4; signTimer=1.5;
+  document.getElementById("total").textContent=data.length;
+  document.getElementById("got").textContent="0"; document.getElementById("score").textContent="0";
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("finish").classList.add("hidden");
+  state="playing"; ac(); engineStart(); renderTally(null);
+}
+function finishRun(){
+  state="finished"; engineStop(); sndBell();
+  const truth=top3(counts), yours=top3(haul);
+  const hits=truth.filter(([id])=>yours.some(([y])=>y===id)).length;
+  document.getElementById("stars").textContent="★".repeat(hits)+"☆".repeat(3-hits);
+  document.getElementById("haulLine").innerHTML=
+    `You smashed <b>${collected}</b> of ${dataset.length} crates and missed ${missed}. Best combo ×${bestCombo}.`;
+  document.getElementById("yourTop").textContent=yours.length?yours.map(([id])=>id).join(" · "):"none";
+  document.getElementById("trueTop").textContent=truth.map(([id])=>id).join(" · ");
+  document.getElementById("product").textContent=fmt(truth.reduce((p,[id])=>p*id,1));
+  document.getElementById("scoreLine").innerHTML=
+    hits===3?`Perfect haul. Your top three <b>are</b> the answer. Final score <b>${fmt(score)}</b>.`
+            :`Your eyes said one thing, the full count says another. That gap is the whole puzzle. Final score <b>${fmt(score)}</b>.`;
+  document.getElementById("finish").classList.remove("hidden");
+}
+function renderTally(popId){
+  const t=document.getElementById("tally");
+  const sorted=[...haul.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+  const leaders=new Set(sorted.slice(0,3).map(([id])=>id));
+  t.innerHTML=sorted.map(([id,n])=>`<span class="chip ${leaders.has(id)?"leader":""} ${id===popId?"pop":""}" style="border-color:${leaders.has(id)?"#ffd34d":COLORS[id]}">ID ${id} · ${n}</span>`).join("");
+}
+
+/* ============ Projection ============ */
+function roadHalf(y){ const t=(y-horizon)/Math.max(1,(H-horizon)); return W*0.03 + Math.pow(Math.max(0,t),1.6)*(W*0.44); }
+function proj(d){ // d: 1 far -> 0 at the car
+  const y=horizon + Math.pow(1-d,2.1)*(H-horizon-70);
+  const s=0.12 + Math.pow(1-d,2.2)*1.05;
+  return {y,s,half:roadHalf(y)};
+}
+
+/* ============ Drawing ============ */
+function drawSky(){
+  const g=ctx.createLinearGradient(0,0,0,horizon*1.25);
+  g.addColorStop(0,"#1b0f3a"); g.addColorStop(.45,"#6d2160"); g.addColorStop(.75,"#d94f5c"); g.addColorStop(1,"#ff9d5c");
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,horizon+2);
+  ctx.fillStyle="#ffd9a0"; ctx.beginPath(); ctx.arc(W*0.72,horizon-46,30,0,7); ctx.fill();
+  ctx.fillStyle="rgba(255,217,160,.25)"; ctx.beginPath(); ctx.arc(W*0.72,horizon-46,52,0,7); ctx.fill();
+  // Chicago skyline, two parallax layers
+  for(const [par,alpha,col] of [[0.012,.55,"#2a1544"],[0.03,.9,"#160a2a"]]){
+    ctx.fillStyle=col; ctx.globalAlpha=alpha;
+    const off=(travel*par*W)%2400;
+    for(const b of skyline){ for(const rep of [-2400,0,2400]){ const bx=b.x-off+rep; if(bx+b.w<0||bx>W)continue;
+      ctx.fillRect(bx,horizon-b.h,b.w,b.h);
+      ctx.fillStyle="rgba(255,205,110,.75)";
+      const rows=Math.floor(b.h/16); for(let r=0;r<rows;r++) for(let cix=0;cix<Math.floor(b.w/13);cix++)
+        if(((r*7+cix*13+b.win*97)|0)%5===0) ctx.fillRect(bx+5+cix*13,horizon-b.h+6+r*16,5,7);
+      ctx.fillStyle=col; } }
+    ctx.globalAlpha=1;
+  }
+}
+function drawRoad(){
+  ctx.fillStyle="#241a30"; ctx.fillRect(0,horizon,W,H-horizon);
+  ctx.beginPath();
+  ctx.moveTo(W/2-roadHalf(horizon),horizon); ctx.lineTo(W/2+roadHalf(horizon),horizon);
+  ctx.lineTo(W/2+roadHalf(H),H); ctx.lineTo(W/2-roadHalf(H),H); ctx.closePath();
+  ctx.fillStyle="#333040"; ctx.fill();
+  // edge glow strips
+  for(const side of [-1,1]){ ctx.strokeStyle=side<0?"#ff5e8a":"#57c8e8"; ctx.lineWidth=4; ctx.beginPath();
+    ctx.moveTo(W/2+side*roadHalf(horizon),horizon); ctx.lineTo(W/2+side*roadHalf(H),H); ctx.stroke(); }
+  // lane dashes
+  ctx.fillStyle="rgba(255,235,180,.9)";
+  for(const lane of [-0.34,0.34]) for(let i=0;i<14;i++){
+    const d=((i/14)+(travel*0.55% (1/14)))%1, p=proj(1-d), x=W/2+lane*p.half;
+    const wdt=2+p.s*7, len=4+p.s*26;
+    ctx.fillRect(x-wdt/2,p.y,wdt,len);
+  }
+}
+function drawSign(s){
+  const p=proj(s.d), x=W/2 + s.side*(p.half+70*p.s+30), w=210*p.s, h=74*p.s;
+  if(p.y-h< horizon-10||w<8) return;
+  ctx.fillStyle="#3a3f4a"; ctx.fillRect(x-3*p.s,p.y,6*p.s,60*p.s);
+  ctx.fillStyle="#0d2b52"; ctx.strokeStyle="#ffd34d"; ctx.lineWidth=Math.max(1,3*p.s);
+  ctx.fillRect(x-w/2,p.y-h,w,h); ctx.strokeRect(x-w/2,p.y-h,w,h);
+  ctx.fillStyle="#fff"; ctx.font=`900 ${Math.max(7,25*p.s)}px system-ui`; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(s.text,x,p.y-h/2,w-8);
+}
+function drawCrate(c){
+  const p=proj(c.d), x=W/2 + c.lane*p.half, s=p.s, w=92*s, h=76*s, y=p.y-h;
+  if(y+h<horizon-6) return;
+  c.sx=x; c.sy=y; c.sw=w; c.sh=h;
+  ctx.fillStyle="rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(x,p.y+4*s,w*.55,10*s,0,0,7); ctx.fill();
+  const g=ctx.createLinearGradient(x-w/2,y,x+w/2,y+h);
+  g.addColorStop(0,"#e0a355"); g.addColorStop(.55,"#b7793c"); g.addColorStop(1,"#8f5a27");
+  ctx.fillStyle=g; ctx.strokeStyle="#5e3a16"; ctx.lineWidth=Math.max(1,3*s);
+  ctx.fillRect(x-w/2,y,w,h); ctx.strokeRect(x-w/2,y,w,h);
+  ctx.strokeStyle="rgba(94,58,22,.8)"; ctx.lineWidth=Math.max(1,2*s);
+  ctx.beginPath(); ctx.moveTo(x-w/2,y); ctx.lineTo(x+w/2,y+h); ctx.moveTo(x+w/2,y); ctx.lineTo(x-w/2,y+h); ctx.stroke();
+  ctx.fillStyle=COLORS[c.id]||"#fff"; ctx.fillRect(x-w/2,y,w,Math.max(3,h*.2));
+  ctx.fillStyle="#1d1200"; ctx.font=`1000 ${Math.max(8,40*s)}px system-ui`; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(c.id,x,y+h*.62);
+}
+function drawCar(dt){
+  const cx=W/2 + carX*roadHalf(H)*0.78, baseY=H-8, w=Math.min(300,W*0.34), h=w*0.52;
+  const tilt=carVX*0.05, bob=Math.sin(performance.now()/90)*1.4;
+  ctx.save(); ctx.translate(cx,baseY+bob); ctx.rotate(tilt);
+  ctx.fillStyle="rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(0,2,w*.52,h*.16,0,0,7); ctx.fill();
+  // wheels
+  ctx.fillStyle="#0a0a0c"; for(const s of [-1,1]){ ctx.beginPath(); ctx.ellipse(s*w*.42,-h*.10,w*.10,h*.20,0,0,7); ctx.fill(); }
+  // body
+  const g=ctx.createLinearGradient(0,-h,0,0); g.addColorStop(0,"#ff7847"); g.addColorStop(.6,"#e83e4d"); g.addColorStop(1,"#9c1f38");
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.roundRect(-w/2,-h*.62,w,h*.62,14); ctx.fill();
+  // cabin
+  ctx.fillStyle="#141824"; ctx.beginPath(); ctx.roundRect(-w*.32,-h*.98,w*.64,h*.44,12); ctx.fill();
+  ctx.fillStyle="rgba(140,220,255,.35)"; ctx.beginPath(); ctx.roundRect(-w*.27,-h*.93,w*.54,h*.3,9); ctx.fill();
+  // spoiler
+  ctx.fillStyle="#1a1a20"; ctx.fillRect(-w*.46,-h*.86,w*.92,h*.07);
+  ctx.fillRect(-w*.4,-h*.86,w*.06,h*.24); ctx.fillRect(w*.34,-h*.86,w*.06,h*.24);
+  // tail lights
+  ctx.shadowColor="#ff2244"; ctx.shadowBlur=18; ctx.fillStyle="#ff3355";
+  ctx.fillRect(-w*.44,-h*.5,w*.3,h*.09); ctx.fillRect(w*.14,-h*.5,w*.3,h*.09); ctx.shadowBlur=0;
+  // plate
+  ctx.fillStyle="#f5f2df"; ctx.fillRect(-w*.13,-h*.36,w*.26,h*.15);
+  ctx.fillStyle="#222"; ctx.font=`900 ${h*.11}px system-ui`; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("AOC·26",0,-h*.28);
+  // exhaust flames
+  if(state==="playing" && Math.random()<.6){ ctx.fillStyle=Math.random()<.5?"#ffb03a":"#57c8e8";
+    for(const s of [-1,1]){ ctx.beginPath(); ctx.ellipse(s*w*.3,-h*.05,7+Math.random()*9,4+Math.random()*4,0,0,7); ctx.fill(); } }
+  ctx.restore();
+}
+function burst(x,y,id){
+  for(let i=0;i<11;i++){ const a=Math.random()*Math.PI*2, sp=90+Math.random()*300;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-140,rot:Math.random()*3,vr:(Math.random()-.5)*12,
+      w:6+Math.random()*20,h:5+Math.random()*12,life:1,col:i?null:(COLORS[id]||"#fff"),label:i===0?id:null}); }
+}
+function drawParticles(dt){
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){ p.vy+=620*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.rot+=p.vr*dt; p.life-=dt*.75;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.globalAlpha=Math.max(0,p.life);
+    if(p.label!==null&&p.label!==undefined){ ctx.fillStyle=p.col; ctx.fillRect(-22,-13,44,26);
+      ctx.fillStyle="#111"; ctx.font="900 17px system-ui"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(p.label,0,1); }
+    else { ctx.fillStyle=p.col||"#c98a45"; ctx.strokeStyle="#6f431d"; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.strokeRect(-p.w/2,-p.h/2,p.w,p.h); }
+    ctx.restore(); }
+  ctx.globalAlpha=1;
+  popups=popups.filter(p=>p.life>0);
+  for(const p of popups){ p.y-=44*dt; p.life-=dt*.9;
+    ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle="#ffd34d"; ctx.font="1000 26px system-ui";
+    ctx.textAlign="center"; ctx.fillText(p.text,p.x,p.y); }
+  ctx.globalAlpha=1;
+}
+
+/* ============ Loop ============ */
+function update(dt){
+  travel+=dt*(state==="playing"?1:.25);
+  if(state!=="playing"){ return; }
+  elapsed+=dt;
+  const steerIn=((keys["arrowright"]||keys["d"])?1:0)-((keys["arrowleft"]||keys["a"])?1:0)+touchSide;
+  carVX+= (steerIn*3.4 - carVX)*Math.min(1,dt*9);
+  carX=Math.max(-1,Math.min(1,carX+carVX*dt));
+  engineSet(Math.min(1,elapsed/40),carVX);
+  spawnTimer-=dt;
+  if(queue.length && spawnTimer<=0){
+    const id=queue.shift();
+    active.push({id,d:1,lane:[-0.66,0,0.66][Math.floor(Math.random()*3)],done:false});
+    spawned++; spawnTimer=0.92+Math.random()*0.25;
+  }
+  signTimer-=dt;
+  if(signTimer<=0){ signs.push({d:1,side:Math.random()<.5?-1:1,text:SIGNS[Math.floor(Math.random()*SIGNS.length)]}); signTimer=3.6+Math.random()*2.4; }
+  const rate=0.30+Math.min(0.16,elapsed*0.004);
+  for(const s of signs) s.d-=dt*rate; signs=signs.filter(s=>s.d>-0.05);
+  for(const c of active){
+    c.d-=dt*rate;
+    if(!c.done && c.d<=0.05){
+      c.done=true;
+      if(Math.abs(c.lane-carX)<0.44){
+        collected++; combo++; bestCombo=Math.max(bestCombo,combo);
+        const pts=100+Math.min(200,(combo-1)*20); score+=pts;
+        haul.set(c.id,(haul.get(c.id)||0)+1);
+        if(c.sx!==undefined) burst(c.sx,c.sy+c.sh/2,c.id);
+        popups.push({x:c.sx||W/2,y:(c.sy||H*0.6)-8,text:"+"+pts+(combo>2?"  ×"+combo:""),life:1});
+        sndCollect(combo);
+        const cb=document.getElementById("combo");
+        if(combo>2){ cb.textContent="COMBO ×"+combo; cb.style.opacity=1; setTimeout(()=>cb.style.opacity=0,650); }
+        renderTally(c.id);
+      } else { missed++; combo=0; sndMiss(); }
+      document.getElementById("got").textContent=collected;
+      document.getElementById("score").textContent=fmt(score);
+    }
+  }
+  active=active.filter(c=>c.d>-0.06);
+  if(!queue.length && !active.length) finishRun();
+}
+function frame(ts){
+  const dt=Math.min(0.05,(ts-last)/1000||0.016); last=ts;
+  update(dt);
+  drawSky(); drawRoad();
+  for(const s of signs) drawSign(s);
+  [...active].sort((a,b)=>b.d-a.d).forEach(drawCrate);
+  drawCar(dt); drawParticles(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById("driveBtn").onclick=()=>startRun([...EXAMPLE]);
+document.getElementById("againBtn").onclick=()=>startRun(randomRound());
+document.getElementById("exampleBtn").onclick=()=>startRun([...EXAMPLE]);
+document.getElementById("soundBtn").onclick=function(){ soundOn=!soundOn; this.textContent=soundOn?"🔊":"🔇"; if(!soundOn)engineStop(); else if(state==="playing")engineStart(); };
 </script>
 </body>
 </html>
