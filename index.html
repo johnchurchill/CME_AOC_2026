@@ -46,9 +46,19 @@
     border:3px solid #6f431d;color:#1d1200;display:flex;flex-direction:column;align-items:center;justify-content:center;
     font-weight:900;box-shadow:0 10px 18px rgba(0,0,0,.35);will-change:transform,opacity}
   .crate .id{font-size:26px;line-height:1}.crate .tag{font-size:10px;letter-spacing:.12em;opacity:.75}
-  .crate.falling{animation:drop .62s cubic-bezier(.2,.8,.35,1) forwards}
-  @keyframes drop{0%{transform:translateY(-330px) rotate(-4deg);opacity:0}12%{opacity:1}78%{transform:translateY(218px) rotate(2deg)}88%{transform:translateY(205px)}100%{transform:translateY(218px) rotate(0)}}
-  .crate.vanish{transition:opacity .3s,transform .3s;opacity:0;transform:translateY(218px) scale(.85)}
+  .crate.falling{animation:drop .95s cubic-bezier(.2,.8,.35,1) forwards}
+  @keyframes drop{0%{transform:translateY(-330px) rotate(-5deg);opacity:0}10%{opacity:1}
+    52%{transform:translateY(218px) rotate(3deg)}64%{transform:translateY(158px) rotate(-6deg)}
+    76%{transform:translateY(218px) rotate(2deg)}86%{transform:translateY(188px) rotate(-2deg)}
+    94%{transform:translateY(218px) rotate(1deg)}100%{transform:translateY(218px) rotate(0)}}
+  .shard{position:absolute;border-radius:3px;background:linear-gradient(145deg,#d99a4e,#8f5a27);
+    border:2px solid #6f431d;box-shadow:0 4px 8px rgba(0,0,0,.35);will-change:transform,opacity;pointer-events:none}
+  .shard.label{display:flex;align-items:center;justify-content:center;color:#1d1200;font-weight:900;background:linear-gradient(145deg,#f0b264,#b7793c)}
+  .dust{position:absolute;width:54px;height:22px;border-radius:50%;background:radial-gradient(ellipse,rgba(210,190,160,.55),transparent 70%);
+    pointer-events:none;animation:dustpuff .55s ease-out forwards}
+  @keyframes dustpuff{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+  #stage.shake{animation:shake .28s linear}
+  @keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-4px,2px)}45%{transform:translate(4px,-2px)}70%{transform:translate(-3px,-1px)}85%{transform:translate(2px,1px)}}
   .binrow{position:absolute;left:10px;right:10px;bottom:66px;display:flex;gap:8px;justify-content:center;pointer-events:none}
   .bin{min-width:58px;text-align:center;background:rgba(0,0,0,.28);border:1px dashed #4b607c;border-radius:10px;padding:5px 4px;font-size:12px;color:var(--muted)}
   .bin b{display:block;color:var(--ink);font-size:16px}
@@ -98,6 +108,7 @@
       <button class="primary" id="playBtn">▶ Play</button>
       <button id="stepBtn">Step crate</button>
       <button id="resetBtn">Reset</button>
+      <button id="soundBtn">🔊 Sound: on</button>
       <label class="small">Speed <input type="range" id="speed" min="1" max="10" value="5"></label>
       <span class="pill" id="progress">0 / 21 crates</span>
     </div>
@@ -208,13 +219,87 @@ function render(){
     $("#checkBtn").disabled = !(gameMode && picks.size===3);
   } else { $("#top3").textContent="— × — × —"; $("#product").textContent="?"; $("#checkBtn").disabled=true; }
 }
+/* ---- Sound: all synthesized with Web Audio, no audio files ---- */
+let audioCtx=null, soundOn=true;
+function ensureAudio(){
+  if(!soundOn) return null;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    return audioCtx;
+  }catch(e){ return null; }
+}
+function noiseBurst(at,dur,freq,gain,type){
+  const ctx=audioCtx; if(!ctx) return;
+  const len=Math.max(1,Math.floor(ctx.sampleRate*dur));
+  const buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=ctx.createBufferSource(); src.buffer=buf;
+  const f=ctx.createBiquadFilter(); f.type=type||"lowpass"; f.frequency.value=freq;
+  const g=ctx.createGain(); g.gain.setValueAtTime(gain,at); g.gain.exponentialRampToValueAtTime(.001,at+dur);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(at);
+}
+function thud(at,vol){
+  const ctx=audioCtx; if(!ctx) return;
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type="sine"; o.frequency.setValueAtTime(110,at); o.frequency.exponentialRampToValueAtTime(38,at+.16);
+  g.gain.setValueAtTime(vol,at); g.gain.exponentialRampToValueAtTime(.001,at+.18);
+  o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at+.2);
+}
+function playLand(){ if(!ensureAudio())return; const t=audioCtx.currentTime; thud(t,.5); noiseBurst(t,.12,500,.35); }
+function playBounce(){ if(!ensureAudio())return; const t=audioCtx.currentTime; thud(t,.18); noiseBurst(t,.06,700,.12); }
+function playBreak(){
+  if(!ensureAudio())return; const t=audioCtx.currentTime;
+  thud(t,.55); noiseBurst(t,.22,900,.5);
+  for(let i=0;i<5;i++){ const at=t+.03+i*.045+Math.random()*.02; noiseBurst(at,.05,2600+Math.random()*1800,.28,"highpass"); }
+  noiseBurst(t+.18,.3,350,.22);
+}
+/* ---- Crates: fall, bounce around, then smash into pieces ---- */
+function breakCrate(el,id,x){
+  const y=228, floorY=stage.clientHeight-58;
+  el.remove(); playBreak();
+  stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+  const dust=document.createElement("div"); dust.className="dust";
+  dust.style.left=(x+4)+"px"; dust.style.top=(floorY-16)+"px"; stage.appendChild(dust);
+  setTimeout(()=>dust.remove(),600);
+  const bin=bins.querySelector(`[data-bin="${id}"]`); if(bin)bin.classList.add("hot");
+  const pieces=[];
+  for(let i=0;i<8;i++){
+    const s=document.createElement("div");
+    const isLabel=i===0;
+    s.className="shard"+(isLabel?" label":"");
+    const w=isLabel?44:14+Math.random()*26, h=isLabel?26:8+Math.random()*16;
+    s.style.width=w+"px"; s.style.height=h+"px";
+    if(isLabel) s.textContent=id;
+    stage.appendChild(s);
+    pieces.push({el:s,x:x+16+Math.random()*30,y:y+20,vx:(Math.random()-.5)*7.5,vy:-(2.5+Math.random()*4.5),
+      rot:Math.random()*180,vr:(Math.random()-.5)*24,w,h,life:1});
+  }
+  const t0=performance.now();
+  (function animate(now){
+    const age=now-t0; let alive=false;
+    for(const p of pieces){
+      if(age>950){ p.el.style.opacity=Math.max(0,1-(age-950)/350); if(age<1350) alive=true; continue; }
+      alive=true;
+      p.vy+=.38; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr;
+      if(p.y+p.h>floorY){ p.y=floorY-p.h; p.vy*=-.42; p.vx*=.72; p.vr*=.6; if(Math.abs(p.vy)<.8)p.vy=0; }
+      if(p.x<2){p.x=2;p.vx*=-.6} if(p.x+p.w>stage.clientWidth-2){p.x=stage.clientWidth-2-p.w;p.vx*=-.6}
+      p.el.style.transform=`translate(${p.x}px,${p.y}px) rotate(${p.rot}deg)`;
+    }
+    if(alive) requestAnimationFrame(animate); else pieces.forEach(p=>p.el.remove());
+  })(t0);
+}
 function dropCrate(id){
+  ensureAudio();
   const el=document.createElement("div"); el.className="crate falling";
   el.innerHTML=`<span class="tag">CRATE</span><span class="id">${id}</span>`;
-  el.style.left=(18+Math.random()*Math.max(40,stage.clientWidth-130))+"px"; el.style.top="10px";
+  const x=18+Math.random()*Math.max(40,stage.clientWidth-130);
+  el.style.left=x+"px"; el.style.top="10px";
   stage.appendChild(el);
-  setTimeout(()=>{ el.classList.add("vanish"); const bin=bins.querySelector(`[data-bin="${id}"]`); if(bin)bin.classList.add("hot"); },560);
-  setTimeout(()=>el.remove(),950);
+  setTimeout(playLand,495);
+  setTimeout(playBounce,725);
+  setTimeout(playBounce,895);
+  setTimeout(()=>{ if(el.isConnected) breakCrate(el,id,x); },985);
 }
 function step(){
   if(idx>=data.length){ pause(); onFinish(); return; }
@@ -235,7 +320,7 @@ function play(){
   clearInterval(timer); timer=setInterval(tick, 720-(+$("#speed").value*62));
 }
 function reset(clearGame=true){
-  pause(); idx=0; counts=new Map(); stage.querySelectorAll(".crate").forEach(e=>e.remove());
+  pause(); idx=0; counts=new Map(); stage.querySelectorAll(".crate,.shard,.dust").forEach(e=>e.remove());
   if(clearGame){ picks.clear(); $("#checkBtn").dataset.done=""; $("#stars").textContent=""; }
   colorsFor(data); render();
 }
@@ -252,6 +337,7 @@ document.querySelectorAll(".dataset").forEach(b=>b.onclick=()=>{
   else load(randomRound());
 });
 $("#playBtn").onclick=play; $("#stepBtn").onclick=()=>{ pause(); step(); }; $("#resetBtn").onclick=()=>reset();
+$("#soundBtn").onclick=()=>{ soundOn=!soundOn; $("#soundBtn").textContent=soundOn?"🔊 Sound: on":"🔇 Sound: off"; if(soundOn){ ensureAudio(); playBreak(); } };
 $("#speed").oninput=()=>{ if(playing){ pause(); play(); } };
 $("#toggleInput").onclick=()=>$("#inputBox").classList.toggle("hidden");
 $("#loadCustom").onclick=()=>{
