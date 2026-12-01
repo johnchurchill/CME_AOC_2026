@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advent of Code 2026 — Day 1: Dusty Shed</title>
+<meta name="description" content="An interactive animation and game for Advent of Code 2026 Day 1: find the three most common IDs and multiply them.">
+<style>
+  :root{
+    --bg:#10151d; --panel:#18202c; --panel2:#1f2938; --ink:#eef3f7; --muted:#9fb0c0;
+    --red:#e4574d; --green:#43b581; --gold:#f2c14e; --blue:#57a7e8; --purple:#a78bfa;
+    --line:#2c394c; --crate:#b7793c; --crate2:#8f5a27;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#26364d 0,var(--bg) 55%);color:var(--ink);
+       font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--gold)}
+  header{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
+  .kicker{letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-size:12px;font-weight:700}
+  h1{margin:6px 0 8px;font-size:clamp(30px,5vw,52px);line-height:1}
+  .sub{color:var(--muted);max-width:760px;line-height:1.55}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 20px 36px;display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .card h2{margin:0 0 10px;font-size:18px}
+  .card h3{margin:16px 0 8px;font-size:15px}
+  button,select,input[type=range]{font:inherit}
+  button{background:#2a3850;color:var(--ink);border:1px solid #3b4f6d;border-radius:10px;padding:9px 13px;cursor:pointer;font-weight:650}
+  button:hover{filter:brightness(1.15)} button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--red);border-color:#ff7a70}
+  button.good{background:var(--green);border-color:#6bd3a3;color:#07130d}
+  button.gold{background:var(--gold);border-color:#ffe08a;color:#241a00}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row + .row{margin-top:10px}
+  label.small{font-size:13px;color:var(--muted)}
+  textarea{width:100%;min-height:92px;background:#0d1219;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  /* Stage */
+  #stage{position:relative;height:360px;overflow:hidden;border-radius:14px;background:
+    linear-gradient(180deg,rgba(255,255,255,.04),transparent 40%),
+    repeating-linear-gradient(90deg,#141c28 0 46px,#131a26 46px 48px),
+    linear-gradient(180deg,#1a2434,#111722);border:1px solid var(--line)}
+  #stage:before{content:"🚂  THE CHRISTMAS TRAIN IS WAITING…";position:absolute;left:12px;top:10px;font-size:12px;letter-spacing:.08em;color:#c9d6e3;opacity:.8}
+  .shelf{position:absolute;left:0;right:0;bottom:54px;height:8px;background:#34465e}
+  .floor{position:absolute;left:0;right:0;bottom:0;height:54px;background:repeating-linear-gradient(90deg,#6b4a29 0 54px,#5d3f23 54px 56px);border-top:4px solid #7c5833}
+  .crate{position:absolute;width:74px;height:64px;border-radius:7px;background:linear-gradient(145deg,#d99a4e,var(--crate) 55%,var(--crate2));
+    border:3px solid #6f431d;color:#1d1200;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-weight:900;box-shadow:0 10px 18px rgba(0,0,0,.35);will-change:transform,opacity}
+  .crate .id{font-size:26px;line-height:1}.crate .tag{font-size:10px;letter-spacing:.12em;opacity:.75}
+  .crate.falling{animation:drop .62s cubic-bezier(.2,.8,.35,1) forwards}
+  @keyframes drop{0%{transform:translateY(-330px) rotate(-4deg);opacity:0}12%{opacity:1}78%{transform:translateY(218px) rotate(2deg)}88%{transform:translateY(205px)}100%{transform:translateY(218px) rotate(0)}}
+  .crate.vanish{transition:opacity .3s,transform .3s;opacity:0;transform:translateY(218px) scale(.85)}
+  .binrow{position:absolute;left:10px;right:10px;bottom:66px;display:flex;gap:8px;justify-content:center;pointer-events:none}
+  .bin{min-width:58px;text-align:center;background:rgba(0,0,0,.28);border:1px dashed #4b607c;border-radius:10px;padding:5px 4px;font-size:12px;color:var(--muted)}
+  .bin b{display:block;color:var(--ink);font-size:16px}
+  .bin.hot{border-color:var(--gold);color:var(--gold)} .bin.hot b{color:var(--gold)}
+  /* Race bars */
+  .bar-row{display:grid;grid-template-columns:58px 1fr 34px;gap:10px;align-items:center;margin:9px 0}
+  .bar-id{font-weight:900;font-size:18px;text-align:center;background:#0d1219;border:1px solid var(--line);border-radius:9px;padding:7px 0}
+  .bar-track{height:24px;background:#0d1219;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .bar-fill{height:100%;width:0%;border-radius:999px;transition:width .45s ease}
+  .bar-count{font-weight:800;color:var(--muted);text-align:right}
+  .top .bar-id{border-color:var(--gold);color:var(--gold)} .top .bar-count{color:var(--gold)}
+  .c0{background:var(--red)}.c1{background:var(--gold)}.c2{background:var(--green)}.c3{background:var(--blue)}.c4{background:var(--purple)}.c5{background:#f07ab0}.c6{background:#39c2c9}.c7{background:#a3c14a}
+  /* Answer / game */
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border-radius:999px;padding:9px 14px}
+  .chip.sel{background:var(--gold);color:#241a00;border-color:#ffe08a}
+  .big{font-size:30px;font-weight:900;letter-spacing:.02em}
+  .muted{color:var(--muted);line-height:1.55}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .product{background:#0d1219;border:1px solid var(--line);border-radius:12px;padding:13px;text-align:center}
+  .stars{font-size:28px;letter-spacing:.15em;color:var(--gold);min-height:36px;text-align:center}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;background:#0d1219;border:1px solid var(--line);color:var(--muted);font-size:12px}
+  details{background:#0d1219;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  pre{overflow:auto;margin:8px 0 0} code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  footer{max-width:1180px;margin:0 auto;padding:0 20px 30px;color:var(--muted);font-size:13px;line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Advent of Code 2026 · Day 1</div>
+  <h1>🧹 Dusty Shed</h1>
+  <p class="sub">Hundreds of crates. Every crate is labelled with an ID. The Elves need the
+  <strong>three most common IDs</strong> — surely those are the gizmos, contraptions and apparatuses.
+  Watch the crates pile up, race the counters, then try to beat the count yourself.</p>
+  <p><span class="pill">Goal: find top 3 IDs → multiply them</span> &nbsp;<span class="pill">Example answer: 57 × 43 × 76 = 186,276</span></p>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <h2>The shed</h2>
+    <div id="stage">
+      <div class="binrow" id="bins"></div>
+      <div class="shelf"></div><div class="floor"></div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="playBtn">▶ Play</button>
+      <button id="stepBtn">Step crate</button>
+      <button id="resetBtn">Reset</button>
+      <label class="small">Speed <input type="range" id="speed" min="1" max="10" value="5"></label>
+      <span class="pill" id="progress">0 / 21 crates</span>
+    </div>
+
+    <div class="row">
+      <button data-set="example" class="dataset">Use example</button>
+      <button data-set="random" class="dataset">🎲 New game round</button>
+      <button id="toggleInput">Paste my input…</button>
+    </div>
+
+    <div id="inputBox" class="hidden">
+      <h3>Your puzzle input</h3>
+      <textarea id="customInput" placeholder="Paste IDs here — one per line, spaces or commas all work"></textarea>
+      <div class="row"><button class="good" id="loadCustom">Load this input</button><span class="muted" id="loadMsg"></span></div>
+    </div>
+
+    <h3>How the count works</h3>
+    <p class="muted">One pass, one hash map. Each crate does <span class="mono">map[id] = map[id] + 1</span>.
+    That is exactly the Java idea — count first, then pick the three largest counts, remove each winner so the next one can surface, and multiply the three winning IDs.</p>
+    <details>
+      <summary>The Java loop, visually</summary>
+      <pre><code>Map&lt;Long,Long&gt; map = new HashMap&lt;&gt;();
+for (long l : longs())
+    map.merge(l, 1L, Long::sum);   // count
+
+// repeat 3 times: take the ID with the LARGEST count
+long bestId = -1, bestCount = -1;
+for (long v : map.keySet())
+    if (map.get(v) &gt; bestCount) { bestCount = map.get(v); bestId = v; }
+list.add(bestId);  map.remove(bestId);
+
+long p = list.stream().reduce(1L, (a,b) -&gt; a*b);</code></pre>
+    </details>
+  </section>
+
+  <aside>
+    <section class="card">
+      <h2>Frequency race <span class="pill" id="modePill">counters visible</span></h2>
+      <div id="bars"></div>
+      <div class="product">
+        <div class="muted">Three most common IDs</div>
+        <div class="big" id="top3">— × — × —</div>
+        <div class="big" id="product" style="color:var(--gold)">?</div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <h2>🎮 Play it: Beat the Count</h2>
+      <p class="muted">Turn on game mode, hit Play and watch with the counters hidden.
+      When the last crate lands, pick the 3 IDs you think appeared most often.</p>
+      <div class="row">
+        <button class="gold" id="gameBtn">Start game mode</button>
+        <button id="checkBtn" disabled>Check my picks</button>
+      </div>
+      <h3>Your picks <span class="muted">(choose 3)</span></h3>
+      <div class="chips" id="chips"></div>
+      <div class="stars" id="stars"></div>
+      <p class="muted" id="verdict">Tip: in the example, 55 only shows up once. Do not let a memorable crate fool you. Frequency beats salience.</p>
+      <div class="row"><span class="pill">Rounds played: <b id="rounds">0</b></span><span class="pill">Perfect rounds: <b id="wins">0</b></span><span class="pill">Best streak: <b id="streak">0</b></span></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  Built as a single self-contained HTML file — no libraries, no build step. Put it in a GitHub repo as
+  <span class="mono">index.html</span>, enable Pages (Settings → Pages → Deploy from branch), and share the link.
+  Puzzle: <a href="https://adventofcode.com/2026/day/1">adventofcode.com/2026/day/1</a> · Not affiliated with Advent of Code.
+</footer>
+
+<script>
+"use strict";
+const EXAMPLE=[57,57,55,57,76,78,57,45,43,78,43,76,43,78,57,45,57,76,43,43,76];
+let data=[...EXAMPLE], idx=0, counts=new Map(), timer=null, playing=false, gameMode=false, picks=new Set();
+let rounds=0, wins=0, streak=0, bestStreak=0;
+const $=s=>document.querySelector(s);
+const stage=$("#stage"), bars=$("#bars"), bins=$("#bins"), chips=$("#chips");
+const palette=["c0","c1","c2","c3","c4","c5","c6","c7"];
+const colorOf=new Map();
+function colorsFor(list){ colorOf.clear(); [...new Set(list)].sort((a,b)=>a-b).forEach((id,i)=>colorOf.set(id,palette[i%palette.length])); }
+function fmt(n){ return n.toLocaleString("en-US"); }
+
+function render(){
+  const distinct=[...new Set(data)];
+  // bins
+  bins.innerHTML=distinct.map(id=>`<div class="bin" data-bin="${id}">ID<b>${id}</b><span>${counts.get(id)||0} crates</span></div>`).join("");
+  // bars sorted by count desc, then id
+  const sorted=distinct.map(id=>({id,n:counts.get(id)||0})).sort((a,b)=>b.n-a.n||a.id-b.id);
+  const max=Math.max(1,...sorted.map(x=>x.n));
+  bars.innerHTML = gameMode && idx<data.length
+    ? `<p class="muted">🙈 Counters hidden — trust your eyes. ${data.length-idx} crates still to come.</p>`
+    : sorted.map((x,i)=>`<div class="bar-row ${idx===data.length && i<3 ? "top":""}">
+        <div class="bar-id">${x.id}</div>
+        <div class="bar-track"><div class="bar-fill ${colorOf.get(x.id)}" style="width:${x.n/max*100}%"></div></div>
+        <div class="bar-count">${x.n}</div></div>`).join("");
+  // chips
+  chips.innerHTML=distinct.sort((a,b)=>a-b).map(id=>`<button class="chip ${picks.has(id)?"sel":""}" data-chip="${id}">ID ${id}</button>`).join("");
+  chips.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.chip;
+    picks.has(id)?picks.delete(id):(picks.size<3&&picks.add(id)); render(); });
+  $("#progress").textContent=`${idx} / ${data.length} crates`;
+  $("#modePill").textContent=gameMode?"🎮 game mode":"counters visible";
+  // answer only when finished and not mid-game guessing
+  if(idx===data.length){
+    const top=sorted.slice(0,3);
+    if(!gameMode || picks.size===0 || $("#checkBtn").dataset.done==="1"){
+      $("#top3").textContent=top.map(x=>x.id).join(" × ");
+      $("#product").textContent=fmt(top.reduce((p,x)=>p*x.id,1));
+    } else { $("#top3").textContent="— × — × —"; $("#product").textContent="?"; }
+    $("#checkBtn").disabled = !(gameMode && picks.size===3);
+  } else { $("#top3").textContent="— × — × —"; $("#product").textContent="?"; $("#checkBtn").disabled=true; }
+}
+function dropCrate(id){
+  const el=document.createElement("div"); el.className="crate falling";
+  el.innerHTML=`<span class="tag">CRATE</span><span class="id">${id}</span>`;
+  el.style.left=(18+Math.random()*Math.max(40,stage.clientWidth-130))+"px"; el.style.top="10px";
+  stage.appendChild(el);
+  setTimeout(()=>{ el.classList.add("vanish"); const bin=bins.querySelector(`[data-bin="${id}"]`); if(bin)bin.classList.add("hot"); },560);
+  setTimeout(()=>el.remove(),950);
+}
+function step(){
+  if(idx>=data.length){ pause(); onFinish(); return; }
+  const id=data[idx++]; counts.set(id,(counts.get(id)||0)+1); dropCrate(id); render();
+  if(idx>=data.length){ pause(); onFinish(); }
+}
+function onFinish(){
+  $("#playBtn").textContent="▶ Play again";
+  if(gameMode){ $("#verdict").textContent="All crates counted — in secret. Pick your 3 IDs, then Check my picks."; $("#stars").textContent=""; }
+  render();
+}
+function pause(){ playing=false; clearInterval(timer); timer=null; $("#playBtn").textContent= idx>=data.length?"▶ Play again":"▶ Play"; }
+function play(){
+  if(idx>=data.length) reset(false);
+  if(playing){ pause(); return; }
+  playing=true; $("#playBtn").textContent="⏸ Pause";
+  const tick=()=>{ if(!playing)return; step(); };
+  clearInterval(timer); timer=setInterval(tick, 720-(+$("#speed").value*62));
+}
+function reset(clearGame=true){
+  pause(); idx=0; counts=new Map(); stage.querySelectorAll(".crate").forEach(e=>e.remove());
+  if(clearGame){ picks.clear(); $("#checkBtn").dataset.done=""; $("#stars").textContent=""; }
+  colorsFor(data); render();
+}
+function load(list,msg){ data=list; gameMode=false; $("#gameBtn").textContent="Start game mode"; reset(); if(msg)$("#loadMsg").textContent=msg; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function randomRound(){
+  const ids=new Set(); while(ids.size<6) ids.add(10+Math.floor(Math.random()*89));
+  const weights=[6,5,4,3,2,1]; let list=[];
+  [...ids].forEach((id,i)=>{ for(let k=0;k<weights[i];k++) list.push(id); });
+  return shuffle(list);
+}
+document.querySelectorAll(".dataset").forEach(b=>b.onclick=()=>{
+  if(b.dataset.set==="example") load([...EXAMPLE]);
+  else load(randomRound());
+});
+$("#playBtn").onclick=play; $("#stepBtn").onclick=()=>{ pause(); step(); }; $("#resetBtn").onclick=()=>reset();
+$("#speed").oninput=()=>{ if(playing){ pause(); play(); } };
+$("#toggleInput").onclick=()=>$("#inputBox").classList.toggle("hidden");
+$("#loadCustom").onclick=()=>{
+  const nums=($("#customInput").value.match(/-?\d+/g)||[]).map(Number);
+  if(nums.length<3){ $("#loadMsg").textContent="Need at least 3 IDs."; return; }
+  if(new Set(nums).size<3){ $("#loadMsg").textContent="Need at least 3 different IDs."; return; }
+  load(nums,`Loaded ${nums.length} IDs, ${new Set(nums).size} distinct.`);
+};
+$("#gameBtn").onclick=()=>{
+  gameMode=!gameMode;
+  $("#gameBtn").textContent=gameMode?"Exit game mode":"Start game mode";
+  if(gameMode && idx===0) $("#verdict").textContent="Game on. Hit Play, watch the crates, keep a mental tally.";
+  if(!gameMode) $("#checkBtn").dataset.done="";
+  render();
+};
+$("#checkBtn").onclick=()=>{
+  const truth=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,3).map(x=>x[0]);
+  const hits=truth.filter(id=>picks.has(id)).length;
+  rounds++; if(hits===3){ wins++; streak++; bestStreak=Math.max(bestStreak,streak); } else streak=0;
+  $("#rounds").textContent=rounds; $("#wins").textContent=wins; $("#streak").textContent=bestStreak;
+  $("#stars").textContent="★".repeat(hits)+"☆".repeat(3-hits);
+  $("#checkBtn").dataset.done="1";
+  $("#verdict").innerHTML = hits===3
+    ? `Perfect. The top three are <b>${truth.join(", ")}</b> and ${truth.join(" × ")} = <b>${fmt(truth.reduce((a,b)=>a*b,1))}</b>. The train can leave. 🚂`
+    : `You found ${hits} of the top three. The real three are <b>${truth.join(", ")}</b> — product <b>${fmt(truth.reduce((a,b)=>a*b,1))}</b>. Watch the rare crates: they are loud, not common.`;
+  render();
+};
+reset();
+</script>
+</body>
+</html>
