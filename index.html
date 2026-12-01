@@ -81,14 +81,15 @@
 
 <div class="overlay" id="menu">
   <div class="panel">
-    <div class="kicker">CME · Advent of Code 2026 · Day 1 · City Run</div>
+    <div class="kicker">CME · Advent of Code 2026 · Day 1 · The Chicago Loop</div>
     <h1>TOP 3 RUN</h1>
-    <p class="tag">The crates are scattered all over downtown Chicago. Drive the city, smash every crate you find,
-    and at the finish line we count them up: the <b>three most common IDs</b>, multiplied together, are the answer.
-    The radar in the corner shows where the crates are hiding.</p>
+    <p class="tag">The crates are scattered all over the real Chicago Loop. You start on Jackson, facing the
+    Board of Trade at the foot of LaSalle. CME Center is across the river, Willis Tower is watching, and a Brown Line
+    train is circling the elevated Loop. Smash every crate you find, and at the finish line we count them up:
+    the <b>three most common IDs</b>, multiplied together, are the answer. The radar shows where the crates are hiding.</p>
     <p class="how"><span class="keys">W</span> <span class="keys">A</span> <span class="keys">S</span> <span class="keys">D</span> or the arrow keys to drive.
     <span class="keys">S</span> brakes, and reverses when you are stopped. <span class="keys">SPACE</span> is the handbrake, for corners you took too fast.
-    Buildings are solid. Ask me how I know.</p>
+    Buildings are solid, and the Chicago River is wet. Cross it on a bridge.</p>
     <button class="bigbtn" id="driveBtn">🏁 DRIVE</button>
     <p class="how">First run uses the puzzle's example data, so the finish line answer is the real one: 186,276.<br>
     <a href="shed.html">Prefer the quiet version? The original Dusty Shed is here.</a></p>
@@ -164,16 +165,33 @@ function engineStart(){ if(!ac()||engine) return; const o=AC.createOscillator(),
 function engineSet(rpm,load){ if(engine) engine.o.frequency.value=48+rpm*95+load*14; }
 function engineStop(){ if(engine){ try{engine.o.stop()}catch(e){} engine=null; } }
 
-/* ============ City layout ============ */
-const GRID=44, WORLD=138;              // streets at multiples of GRID, playable to ±WORLD
-const streets=[]; for(let k=-3;k<=3;k++) streets.push(k*GRID);
-const blocks=[];                        // {x,z,half} solid building footprints
-for(let i=-3;i<3;i++) for(let j=-3;j<3;j++) blocks.push({x:i*GRID+GRID/2, z:j*GRID+GRID/2, half:15});
+/* ============ The Chicago Loop, compressed about 3:1 ============
+   Origin is LaSalle & Jackson. +x is east, +z is south, so north is -z.
+   Streets keep their real names, order and proportions. */
+const EW=[["Wacker Dr",-120],["Lake St",-96],["Randolph St",-72],["Washington St",-48],["Madison St",-24],["Monroe St",0],["Adams St",24],["Jackson Blvd",48],["Van Buren St",72],["Congress Pkwy",96]];
+const NS=[["Canal St",-205],["Wacker Dr",-140],["Franklin St",-104],["Wells St",-68],["LaSalle St",-32],["Clark St",4],["Dearborn St",40],["State St",76],["Wabash Ave",112],["Michigan Ave",148]];
+const BOUNDS={x1:-222,x2:166,z1:-214,z2:122};
+const RIVER_MAIN={z1:-168,z2:-136}, RIVER_SOUTH={x1:-176,x2:-148};
+const LANDMARKS=[
+  {key:"cbot",x:-32,z:66,hw:16,hd:13},
+  {key:"cme",x:-193,z:-12,hw:15,hd:32},
+  {key:"willis",x:-193,z:36,hw:16,hd:16},
+  {key:"aon",x:130,z:-84,hw:13,hd:9},
+  {key:"thompson",x:-14,z:-84,hw:15,hd:9},
+  {key:"mart",x:-86,z:-190,hw:38,hd:15},
+];
+const solids=[];   // {x,z,hw,hd} for every building, generic and landmark
+function hash2(x,z){ const s=Math.sin(x*12.9898+z*78.233)*43758.5453; return s-Math.floor(s); }
+function inRiver(x,z){
+  if(z>RIVER_MAIN.z1&&z<RIVER_MAIN.z2) return "main";
+  if(x>RIVER_SOUTH.x1&&x<RIVER_SOUTH.x2&&z>RIVER_MAIN.z2) return "south";
+  return null;
+}
 
 /* ============ State & car physics ============ */
 let state="menu", dataset=[...EXAMPLE], counts=new Map(), haul=new Map();
 let collected=0, score=0, combo=0, bestCombo=0, crashes=0, elapsed=0, shake=0;
-let heading=Math.PI/2, steer=0, vel={x:0,z:0}, pos={x:0,z:10}, crates=[], parts=[];
+let heading=Math.PI/2, steer=0, vel={x:0,z:0}, pos={x:20,z:48}, crates=[], parts=[];
 const keys={};
 addEventListener("keydown",e=>{ keys[e.key.toLowerCase()]=true; if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(e.key.toLowerCase()))e.preventDefault(); });
 addEventListener("keyup",e=>{ keys[e.key.toLowerCase()]=false; });
@@ -189,7 +207,7 @@ function startRun(data){
   dataset=data; assignColors(data);
   counts=new Map(); data.forEach(id=>counts.set(id,(counts.get(id)||0)+1));
   haul=new Map(); collected=0; score=0; combo=0; bestCombo=0; crashes=0; elapsed=0; shake=0;
-  heading=Math.PI/2; steer=0; vel={x:0,z:0}; pos={x:0,z:10};
+  heading=Math.PI/2; steer=0; vel={x:0,z:0}; pos={x:20,z:48};
   placeCrates(data);
   document.getElementById("total").textContent=data.length;
   document.getElementById("got").textContent="0"; document.getElementById("score").textContent="0";
@@ -199,7 +217,7 @@ function startRun(data){
 function finishRun(){
   state="finished"; engineStop(); sndBell();
   const truth=top3(counts);
-  const stars = elapsed<=80?3 : elapsed<=130?2 : 1;
+  const stars = elapsed<=150?3 : elapsed<=240?2 : 1;
   document.getElementById("stars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
   document.getElementById("haulLine").innerHTML=
     `Every crate in the city smashed: <b>${collected} of ${dataset.length}</b>. Best combo ×${bestCombo}. Buildings hit: ${crashes}.`;
@@ -253,12 +271,125 @@ function buildingTexture(){
   return canvasTex(128,256,(g)=>{ g.fillStyle="#1c0f33"; g.fillRect(0,0,128,256);
     g.fillStyle="rgba(255,205,110,.85)"; for(let y=10;y<240;y+=18) for(let x=8;x<116;x+=16) if(((x*3+y*7)|0)%5===0) g.fillRect(x,y,8,10); });
 }
-function roadTexture(){
+function roadTexture(ew){
   const t=canvasTex(128,256,(g)=>{ g.fillStyle="#302e3c"; g.fillRect(0,0,128,256);
     g.fillStyle="#ff5e8a"; g.fillRect(0,0,4,256); g.fillStyle="#57c8e8"; g.fillRect(124,0,4,256);
     g.fillStyle="#ffebb4"; g.fillRect(60,14,8,104); });
-  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1,26); return t;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; if(ew){ t.repeat.set(26,1); t.rotation=Math.PI/2; t.center.set(.5,.5); } else t.repeat.set(1,26); return t;
 }
+function streetSignTexture(text){
+  return canvasTex(512,128,(g)=>{ g.fillStyle="#14532d"; g.fillRect(0,0,512,128);
+    g.strokeStyle="#fff"; g.lineWidth=6; g.strokeRect(7,7,498,114);
+    g.fillStyle="#fff"; g.font="900 56px system-ui"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(text.toUpperCase(),256,68,480); });
+}
+function labelTexture(text,bg,fg){
+  return canvasTex(1024,160,(g)=>{ g.fillStyle=bg; g.fillRect(0,0,1024,160);
+    g.fillStyle=fg; g.font="1000 104px system-ui"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(text,512,86,980); });
+}
+function xBraceTexture(){
+  return canvasTex(128,256,(g)=>{ g.fillStyle="#101014"; g.fillRect(0,0,128,256);
+    g.strokeStyle="#c8c8d0"; g.lineWidth=7;
+    for(let y=0;y<256;y+=64){ g.beginPath(); g.moveTo(0,y); g.lineTo(128,y+64); g.moveTo(128,y); g.lineTo(0,y+64); g.stroke(); }
+    g.fillStyle="rgba(255,205,110,.5)"; for(let y=10;y<240;y+=18) for(let x=8;x<116;x+=16) if(((x+y)|0)%5===0) g.fillRect(x,y,8,10); });
+}
+let trainCars=[];
+function addSign(text,x,z,rot,tex){
+  const grp=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,4.6),new THREE.MeshStandardMaterial({color:0x2c2f36}));
+  pole.position.y=2.3; grp.add(pole);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.6),new THREE.MeshBasicMaterial({map:tex||signTexture(text),side:THREE.DoubleSide}));
+  board.position.y=4.9; grp.add(board);
+  grp.position.set(x,0,z); grp.rotation.y=rot; scene.add(grp); return grp;
+}
+function buildLandmarks(bTex){
+  const glass=new THREE.MeshStandardMaterial({map:bTex,color:0x7fa6c9,roughness:.4,metalness:.3});
+  const limestone=new THREE.MeshStandardMaterial({map:bTex,color:0xcfc4a5,roughness:.95});
+  const add=(key,mesh)=>{ scene.add(mesh); };
+  for(const L of LANDMARKS) solids.push({x:L.x,z:L.z,hw:L.hw,hd:L.hd});
+  // Board of Trade, 141 W Jackson: limestone, setbacks, pyramid, Ceres on top
+  { const g=new THREE.Group();
+    const base=new THREE.Mesh(new THREE.BoxGeometry(32,16,26),limestone); base.position.y=8; g.add(base);
+    const mid=new THREE.Mesh(new THREE.BoxGeometry(24,10,20),limestone); mid.position.y=21; g.add(mid);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(16,7,14),limestone); top.position.y=29.5; g.add(top);
+    const pyr=new THREE.Mesh(new THREE.ConeGeometry(9.5,6,4),limestone); pyr.rotation.y=Math.PI/4; pyr.scale.z=.78; pyr.position.y=36; g.add(pyr);
+    const ceres=new THREE.Mesh(new THREE.CylinderGeometry(.45,.65,3.2,8),new THREE.MeshStandardMaterial({color:0xb8b0a0,roughness:.6}));
+    ceres.position.y=40.6; g.add(ceres);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(24,3.6),new THREE.MeshBasicMaterial({map:labelTexture("BOARD OF TRADE","#3a332a","#e8dfc8")}));
+    label.position.set(0,13.4,-13.06); label.rotation.y=Math.PI; g.add(label);
+    g.position.set(-32,0,66); add("cbot",g); }
+  // CME Center, 20 S Wacker: twin glass towers on a shared base, across the river
+  { const g=new THREE.Group();
+    const base=new THREE.Mesh(new THREE.BoxGeometry(30,7,64),new THREE.MeshStandardMaterial({map:bTex,color:0x5d7d99,roughness:.5}));
+    base.position.y=3.5; g.add(base);
+    for(const dz of [-17,17]){ const t=new THREE.Mesh(new THREE.BoxGeometry(24,34,22),glass); t.position.set(0,24,dz); g.add(t);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(25,2,23),new THREE.MeshStandardMaterial({color:0x39506b})); cap.position.set(0,42,dz); g.add(cap); }
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(17,2.8),new THREE.MeshBasicMaterial({map:labelTexture("CME","#0d2b52","#ffffff")}));
+    label.position.set(15.06,5.4,0); label.rotation.y=Math.PI/2; g.add(label);
+    g.position.set(-193,0,-12); add("cme",g); }
+  // Willis Tower, 233 S Wacker: black bundled tubes, two antennas
+  { const g=new THREE.Group(); const black=new THREE.MeshStandardMaterial({map:bTex,color:0x2a2b30,roughness:.7});
+    const hs=[30,42,54,38]; [[-7.5,-7.5],[7.5,-7.5],[-7.5,7.5],[7.5,7.5]].forEach(([ox,oz],i)=>{
+      const t=new THREE.Mesh(new THREE.BoxGeometry(15,hs[i],15),black); t.position.set(ox,hs[i]/2,oz); g.add(t); });
+    for(const ox of [-4,4]){ const a=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,15,6),black); a.position.set(ox,61,-7.5); g.add(a); }
+    g.position.set(-193,0,36); add("willis",g); }
+  // Aon Center, 200 E Randolph: plain white slab
+  { const t=new THREE.Mesh(new THREE.BoxGeometry(26,52,18),new THREE.MeshStandardMaterial({map:bTex,color:0xe8e6df,roughness:.85}));
+    t.position.set(130,26,-84); add("aon",t); }
+  // Thompson Center, 100 W Randolph: salmon and blue glass, sloped roof
+  { const g=new THREE.Group();
+    const base=new THREE.Mesh(new THREE.BoxGeometry(30,15,18),new THREE.MeshStandardMaterial({map:bTex,color:0xd98a76,roughness:.5}));
+    base.position.y=7.5; g.add(base);
+    const slope=new THREE.Mesh(new THREE.BoxGeometry(30,1.2,15),new THREE.MeshStandardMaterial({color:0x6fb3d9,roughness:.2,metalness:.4}));
+    slope.position.set(0,17.5,1); slope.rotation.x=-.5; g.add(slope);
+    g.position.set(-14,0,-84); add("thompson",g); }
+  // Merchandise Mart, north bank: enormous and brown
+  { const g=new THREE.Group();
+    const base=new THREE.Mesh(new THREE.BoxGeometry(76,17,30),new THREE.MeshStandardMaterial({map:bTex,color:0x8a6a4e,roughness:1}));
+    base.position.y=8.5; g.add(base);
+    const mid=new THREE.Mesh(new THREE.BoxGeometry(22,9,20),new THREE.MeshStandardMaterial({map:bTex,color:0x77603f,roughness:1}));
+    mid.position.y=21.5; g.add(mid);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(30,3.4),new THREE.MeshBasicMaterial({map:labelTexture("MERCHANDISE MART","#4a3826","#e8dcc0")}));
+    label.position.set(0,12,15.06); g.add(label);
+    g.position.set(-86,0,-190); add("mart",g); }
+  // Hancock, far up Michigan Ave: a backdrop silhouette with the X bracing
+  { const h=new THREE.Mesh(new THREE.CylinderGeometry(11,16,74,4),new THREE.MeshStandardMaterial({map:xBraceTexture(),roughness:.8}));
+    h.rotation.y=Math.PI/4; h.position.set(196,37,-196); scene.add(h); }
+}
+function buildElevated(){
+  // The Loop elevated: Wells, Lake, Wabash, Van Buren rectangle, inset from the street centres
+  const R={x1:-62,z1:-90,x2:106,z2:66};
+  const steel=new THREE.MeshStandardMaterial({color:0x4a3423,roughness:.8,metalness:.3});
+  const segs=[[R.x1,R.z1,R.x2,R.z1],[R.x2,R.z1,R.x2,R.z2],[R.x2,R.z2,R.x1,R.z2],[R.x1,R.z2,R.x1,R.z1]];
+  for(const [ax,az,bx,bz] of segs){
+    const len=Math.hypot(bx-ax,bz-az);
+    const beam=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(bx-ax)||2.4,.7,Math.abs(bz-az)||2.4),steel);
+    beam.position.set((ax+bx)/2,7,(az+bz)/2); scene.add(beam);
+    const n=Math.floor(len/22);
+    for(let i=0;i<=n;i++){ const t=n?i/n:0;
+      const pil=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,7,8),steel);
+      pil.position.set(ax+(bx-ax)*t,3.5,az+(bz-az)*t); scene.add(pil); }
+  }
+  // a Brown Line train, three cars, circulating forever
+  trainCars=[];
+  for(let i=0;i<3;i++){
+    const carG=new THREE.Group();
+    const bodyT=new THREE.Mesh(new THREE.BoxGeometry(2.7,2.7,7),new THREE.MeshStandardMaterial({color:0xc0c4cc,roughness:.35,metalness:.6}));
+    bodyT.position.y=1.6; carG.add(bodyT);
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.74,.6,7.04),new THREE.MeshBasicMaterial({color:0xb0653a}));
+    stripe.position.y=2.1; carG.add(stripe);
+    carG.position.y=7.4; scene.add(carG); trainCars.push(carG);
+  }
+}
+function trackPoint(d){
+  const R={x1:-62,z1:-90,x2:106,z2:66};
+  const L1=R.x2-R.x1, L2=R.z2-R.z1, total=2*(L1+L2);
+  d=((d%total)+total)%total;
+  if(d<L1) return {x:R.x1+d,z:R.z1,h:-Math.PI/2};
+  d-=L1; if(d<L2) return {x:R.x2,z:R.z1+d,h:Math.PI};
+  d-=L2; if(d<L1) return {x:R.x2-d,z:R.z2,h:Math.PI/2};
+  d-=L1; return {x:R.x1,z:R.z2-d,h:0};
+}
+
 function plateTexture(){
   return canvasTex(256,96,(g)=>{ g.fillStyle="#f5f2df"; g.fillRect(0,0,256,96);
     g.fillStyle="#222"; g.font="900 52px system-ui"; g.textAlign="center"; g.textBaseline="middle"; g.fillText("AOC·26",128,52); });
@@ -276,47 +407,51 @@ function initThree(){
   const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(16,40),new THREE.MeshBasicMaterial({color:0xffd9a0,fog:false}));
   sunDisc.position.set(-160,42,-260); sunDisc.lookAt(0,10,0); scene.add(sunDisc);
   // ground
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshStandardMaterial({color:0x1d1526,roughness:1}));
-  ground.rotation.x=-Math.PI/2; ground.position.y=-.05; scene.add(ground);
-  // streets: one textured plane per street, both directions
-  const rTex=roadTexture();
-  for(const s of streets){
-    const mk=(rot,pos)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(13,300),new THREE.MeshStandardMaterial({map:rTex,roughness:.95}));
-      m.rotation.x=-Math.PI/2; m.rotation.z=rot; m.position.copy(pos); m.position.y=.0; scene.add(m); };
-    mk(0,new THREE.Vector3(s,0,0));
-    mk(Math.PI/2,new THREE.Vector3(0,0,s));
-  }
-  // blocks: sidewalk pad, main tower, rooftop tower. One solid footprint per block.
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(760,760),new THREE.MeshStandardMaterial({color:0x1d1526,roughness:1}));
+  ground.rotation.x=-Math.PI/2; ground.position.set(-28,-.05,-46); scene.add(ground);
+  // the Chicago River: main branch across the north, south branch down the west side
+  const waterMat=new THREE.MeshStandardMaterial({color:0x1d4e6b,roughness:.25,metalness:.15});
+  const wm=new THREE.Mesh(new THREE.PlaneGeometry(388,32),waterMat);
+  wm.rotation.x=-Math.PI/2; wm.position.set(-28,.02,-152); scene.add(wm);
+  const ws=new THREE.Mesh(new THREE.PlaneGeometry(28,258),waterMat);
+  ws.rotation.x=-Math.PI/2; ws.position.set(-162,.02,-7); scene.add(ws);
+  // streets, drawn over the river where the bridges are
+  function roadPlane(len,ew){ const t=roadTexture(ew);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(ew?len:13,ew?13:len),new THREE.MeshStandardMaterial({map:t,roughness:.95}));
+    m.rotation.x=-Math.PI/2; m.position.y=.045; scene.add(m); return m; }
+  for(const [nm,z] of EW){ const r=roadPlane(388,true); r.position.x=-28; r.position.z=z; }
+  const nsSeg={ "Canal St":[-214,122], "Wacker Dr":[-120,122], "LaSalle St":[-214,48] };
+  for(const [nm,x] of NS){ const [z1,z2]=nsSeg[nm]||[-214,122]; const r=roadPlane(z2-z1,false); r.position.x=x; r.position.z=(z1+z2)/2; }
+  // generic towers on the real block cells
   const bTex=buildingTexture();
-  const padMat=new THREE.MeshStandardMaterial({color:0x4a4457,roughness:1});
-  for(const b of blocks){
-    const pad=new THREE.Mesh(new THREE.BoxGeometry(33,.35,33),padMat); pad.position.set(b.x,.17,b.z); scene.add(pad);
-    const hgt=10+((Math.abs(b.x*7+b.z*13)%23)+8);
-    const tower=new THREE.Mesh(new THREE.BoxGeometry(29,hgt,29),
-      new THREE.MeshStandardMaterial({map:bTex,color:0xcbb6e8,roughness:1}));
-    tower.position.set(b.x,hgt/2+.3,b.z); scene.add(tower);
-    const top=new THREE.Mesh(new THREE.BoxGeometry(16,hgt*.35,16),
-      new THREE.MeshStandardMaterial({map:bTex,color:0xa890cc,roughness:1}));
-    top.position.set(b.x,hgt+.3+hgt*.175,b.z); scene.add(top);
+  const tints=[0xbfa8d8,0x9fb4c8,0xc9b299,0x8d99ae,0xd6cfc0,0xa890cc];
+  const xb=[-222,-176,-148,-140,-104,-68,-32,4,40,76,112,148,166];
+  const zb=[-214,-168,-136,-120,-96,-72,-48,-24,0,24,48,72,96,122];
+  for(let i=0;i<xb.length-1;i++) for(let j=0;j<zb.length-1;j++){
+    const cx=(xb[i]+xb[i+1])/2, cz=(zb[j]+zb[j+1])/2;
+    const hw=(xb[i+1]-xb[i])/2-8, hd=(zb[j+1]-zb[j])/2-6.5;
+    if(hw<3.5||hd<3) continue;
+    if(inRiver(cx,cz)) continue;
+    if(LANDMARKS.some(L=>Math.abs(cx-L.x)<L.hw+hw+2&&Math.abs(cz-L.z)<L.hd+hd+2)) continue;
+    const hgt=13+hash2(cx,cz)*30;
+    const tower=new THREE.Mesh(new THREE.BoxGeometry(hw*2,hgt,hd*2),
+      new THREE.MeshStandardMaterial({map:bTex,color:tints[Math.floor(hash2(cz,cx)*tints.length)],roughness:1}));
+    tower.position.set(cx,hgt/2+.2,cz); scene.add(tower);
+    solids.push({x:cx,z:cz,hw,hd});
   }
-  // billboards on a few intersections
-  SIGNS.forEach((txt,i)=>{
-    const grp=new THREE.Group();
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,6),new THREE.MeshStandardMaterial({color:0x3a3f4a}));
-    pole.position.y=3; grp.add(pole);
-    const board=new THREE.Mesh(new THREE.PlaneGeometry(9,2.8),new THREE.MeshBasicMaterial({map:signTexture(txt),side:THREE.DoubleSide}));
-    board.position.y=7.2; grp.add(board);
-    const sx=streets[i%streets.length], sz=streets[(i*2+1)%streets.length];
-    grp.position.set(sx+7.4,0,sz); grp.rotation.y=Math.PI/2; scene.add(grp);
-  });
+  buildLandmarks(bTex);
+  // street name signs: every east-west street signed at LaSalle, every north-south street signed at Jackson
+  for(const [nm,z] of EW) addSign(nm,-32+8.6,z+8.6,Math.PI/2,streetSignTexture(nm));
+  for(const [nm,x] of NS) addSign(nm,x+8.6,48-8.6,0,streetSignTexture(nm));
   // street lights at intersections
   const poleMat=new THREE.MeshStandardMaterial({color:0x22242c});
   const lampMat=new THREE.MeshBasicMaterial({color:0xffd9a0});
-  for(const sx of streets) for(const sz of streets){
-    if(((sx+sz)/GRID)%2) continue;
+  for(const [,sx] of NS) for(const [,sz] of EW){
+    if(inRiver(sx+7.4,sz+7.4)||((sx+sz)/4)%2) continue;
     const p=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,5.4),poleMat); p.position.set(sx+7.4,2.7,sz+7.4); scene.add(p);
     const l=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),lampMat); l.position.set(sx+7.4,5.5,sz+7.4); scene.add(l);
   }
+  buildElevated();
   buildCar();
   addEventListener("resize",()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 }
@@ -346,11 +481,15 @@ function buildCar(){
 }
 const crateGeo=new THREE.BoxGeometry(1.75,1.45,1.75);
 function crateSpot(){
-  // somewhere on a street, not too close to spawn or to another crate
-  for(let tries=0;tries<40;tries++){
-    const horiz=Math.random()<.5, line=streets[Math.floor(Math.random()*streets.length)];
-    const along=-WORLD+14+Math.random()*(2*WORLD-28), laneOff=[-3.4,0,3.4][Math.floor(Math.random()*3)];
-    const x=horiz?along:line+laneOff, z=horiz?line+laneOff:along;
+  const segs=[];
+  for(const [,z] of EW) segs.push({h:1,at:z,from:BOUNDS.x1+12,to:BOUNDS.x2-12});
+  for(const [nm,x] of NS){ const seg={h:0,at:x,from:BOUNDS.z1+12,to:BOUNDS.z2-12};
+    if(nm==="LaSalle St") seg.to=40; if(nm==="Wacker Dr") seg.from=-112; segs.push(seg); }
+  segs.push({h:0,at:-205,from:BOUNDS.z1+12,to:BOUNDS.z2-12});
+  for(let tries=0;tries<50;tries++){
+    const s=segs[Math.floor(Math.random()*segs.length)];
+    const along=s.from+Math.random()*(s.to-s.from), laneOff=[-3.4,0,3.4][Math.floor(Math.random()*3)];
+    const x=s.h?along:s.at+laneOff, z=s.h?s.at+laneOff:along;
     if(Math.hypot(x-pos.x,z-pos.z)<20) continue;
     if(crates.some(c=>Math.hypot(c.mesh.position.x-x,c.mesh.position.z-z)<9)) continue;
     return {x,z};
@@ -380,22 +519,36 @@ function burstAt(position,id){
 
 /* ============ Physics & collisions ============ */
 function collide(){
-  // world bounds
-  for(const ax of ["x","z"]){
-    if(pos[ax]>WORLD){ pos[ax]=WORLD; vel[ax]=Math.min(0,vel[ax]); }
-    if(pos[ax]<-WORLD){ pos[ax]=-WORLD; vel[ax]=Math.max(0,vel[ax]); }
-  }
-  // buildings: circle vs AABB
+  if(pos.x>BOUNDS.x2){ pos.x=BOUNDS.x2; vel.x=Math.min(0,vel.x); }
+  if(pos.x<BOUNDS.x1){ pos.x=BOUNDS.x1; vel.x=Math.max(0,vel.x); }
+  if(pos.z>BOUNDS.z2){ pos.z=BOUNDS.z2; vel.z=Math.min(0,vel.z); }
+  if(pos.z<BOUNDS.z1){ pos.z=BOUNDS.z1; vel.z=Math.max(0,vel.z); }
   const R=1.5;
-  for(const b of blocks){
+  for(const b of solids){
     const dx=pos.x-b.x, dz=pos.z-b.z;
-    if(Math.abs(dx)>b.half+R||Math.abs(dz)>b.half+R) continue;
-    const px=b.half+R-Math.abs(dx), pz=b.half+R-Math.abs(dz);
+    if(Math.abs(dx)>b.hw+R||Math.abs(dz)>b.hd+R) continue;
+    const px=b.hw+R-Math.abs(dx), pz=b.hd+R-Math.abs(dz);
     const impact=speedMag();
-    if(px<pz){ pos.x=b.x+Math.sign(dx||1)*(b.half+R); vel.x=0; }
-    else { pos.z=b.z+Math.sign(dz||1)*(b.half+R); vel.z=0; }
+    if(px<pz){ pos.x=b.x+Math.sign(dx||1)*(b.hw+R); vel.x=0; }
+    else { pos.z=b.z+Math.sign(dz||1)*(b.hd+R); vel.z=0; }
     if(impact>7 && state==="playing"){ crashes++; shake=Math.min(1,impact/22); sndCrash(impact>14);
       score=Math.max(0,score-50); document.getElementById("score").textContent=fmt(score); combo=0; }
+  }
+  // the river: only the bridges are dry
+  const river=inRiver(pos.x,pos.z);
+  if(river && state==="playing"){
+    const onBridgeNS=NS.some(([,sx])=>Math.abs(pos.x-sx)<7.5);
+    const onBridgeEW=EW.some(([,sz])=>Math.abs(pos.z-sz)<7.5);
+    if((river==="main"&&!onBridgeNS)||(river==="south"&&!onBridgeEW)){
+      sndCrash(false); shake=Math.max(shake,.5); score=Math.max(0,score-75);
+      document.getElementById("score").textContent=fmt(score); combo=0;
+      if(river==="main"){ const sx=NS.reduce((a,[,x])=>Math.abs(x-pos.x)<Math.abs(a-pos.x)?{x}:a,{x:0}).x;
+        pos.x=sx; pos.z=RIVER_MAIN.z2+4; }
+      else { const sz=EW.reduce((a,[,z])=>Math.abs(z-pos.z)<Math.abs(a-pos.z)?{z}:a,{z:48}).z;
+        pos.z=sz; pos.x=RIVER_SOUTH.x2+4; }
+      vel.x=0; vel.z=0;
+      popup(new THREE.Vector3(pos.x,3,pos.z),"SPLASH! Bridges exist for a reason.");
+    }
   }
 }
 function stepPhysics(dt){
@@ -436,25 +589,27 @@ function stepPhysics(dt){
 /* ============ Radar (GTA style minimap) ============ */
 const radar=document.getElementById("radar").getContext("2d");
 function drawRadar(){
-  const S=336, C=S/2, scale=S/(2*95);   // shows about 95 units around the car
+  const S=336, C=S/2, scale=S/(2*150);
   radar.clearRect(0,0,S,S);
   radar.fillStyle="#10131c"; radar.fillRect(0,0,S,S);
   radar.save(); radar.translate(C,C); radar.rotate(heading);
-  // blocks
+  radar.fillStyle="#274b63";
+  radar.fillRect((-222-pos.x)*scale,(RIVER_MAIN.z1-pos.z)*scale,388*scale,(RIVER_MAIN.z2-RIVER_MAIN.z1)*scale);
+  radar.fillRect((RIVER_SOUTH.x1-pos.x)*scale,(RIVER_MAIN.z2-pos.z)*scale,(RIVER_SOUTH.x2-RIVER_SOUTH.x1)*scale,(122-RIVER_MAIN.z2)*scale);
   radar.fillStyle="#232838";
-  for(const b of blocks){ const x=(b.x-pos.x)*scale, z=(b.z-pos.z)*scale;
-    if(Math.abs(x)>C+50||Math.abs(z)>C+50) continue; radar.fillRect(x-b.half*scale,z-b.half*scale,b.half*2*scale,b.half*2*scale); }
-  // streets
-  radar.strokeStyle="#3d4356"; radar.lineWidth=13*scale*2;
-  for(const s of streets){ radar.beginPath(); radar.moveTo((s-pos.x)*scale,-C-30); radar.lineTo((s-pos.x)*scale,C+30); radar.stroke();
-    radar.beginPath(); radar.moveTo(-C-30,(s-pos.z)*scale); radar.lineTo(C+30,(s-pos.z)*scale); radar.stroke(); }
-  // crates
+  for(const b of solids){ const x=(b.x-pos.x)*scale, z=(b.z-pos.z)*scale;
+    if(Math.abs(x)>C+50||Math.abs(z)>C+50) continue; radar.fillRect(x-b.hw*scale,z-b.hd*scale,b.hw*2*scale,b.hd*2*scale); }
+  radar.strokeStyle="#3d4356"; radar.lineWidth=7;
+  for(const [,z] of EW){ radar.beginPath(); radar.moveTo(-C-30,(z-pos.z)*scale); radar.lineTo(C+30,(z-pos.z)*scale); radar.stroke(); }
+  for(const [,x] of NS){ radar.beginPath(); radar.moveTo((x-pos.x)*scale,-C-30); radar.lineTo((x-pos.x)*scale,C+30); radar.stroke(); }
+  radar.fillStyle="#ffd34d";
+  for(const L of LANDMARKS){ const x=(L.x-pos.x)*scale, z=(L.z-pos.z)*scale;
+    if(Math.abs(x)>C-6||Math.abs(z)>C-6) continue; radar.beginPath(); radar.arc(x,z,5,0,7); radar.fill(); }
   for(const c of crates){ if(c.done) continue; const x=(c.mesh.position.x-pos.x)*scale, z=(c.mesh.position.z-pos.z)*scale;
     if(Math.abs(x)>C-8||Math.abs(z)>C-8) continue;
     radar.fillStyle=COLORS[c.id]||"#fff"; radar.beginPath(); radar.arc(x,z,8,0,7); radar.fill();
     radar.strokeStyle="#000"; radar.lineWidth=2; radar.stroke(); }
   radar.restore();
-  // car arrow, always pointing up
   radar.fillStyle="#fff"; radar.beginPath();
   radar.moveTo(C,C-13); radar.lineTo(C+9,C+10); radar.lineTo(C,C+4); radar.lineTo(C-9,C+10); radar.closePath(); radar.fill();
   radar.strokeStyle="rgba(255,255,255,.25)"; radar.beginPath(); radar.moveTo(C,0); radar.lineTo(C,16); radar.stroke();
@@ -491,8 +646,11 @@ function animate(ts){
     document.getElementById("clock").textContent=fmtTime(elapsed);
   } else if(state==="menu"){
     heading+=dt*.12;   // slow orbit around the parked car
-    pos={x:0,z:10};
+    pos={x:20,z:48};
   }
+  // the Brown Line train circles the Loop
+  if(trainCars.length){ const td=ts/1000*15;
+    trainCars.forEach((tc,i)=>{ const p=trackPoint(td-i*8.2); tc.position.x=p.x; tc.position.z=p.z; tc.rotation.y=p.h; }); }
   // particles
   parts=parts.filter(p=>p.life>0);
   for(const p of parts){ p.vy-=15*dt; p.m.position.x+=p.vx*dt; p.m.position.y+=p.vy*dt; p.m.position.z+=p.vz*dt;
