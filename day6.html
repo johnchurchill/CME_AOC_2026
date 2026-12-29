@@ -327,7 +327,7 @@ function whoosh(fromT){
   for(let i=0;i<n;i++){
     const u=(start-PINS_END)/(end-PINS_END) + (i/(n-1))*(end-start)/(end-PINS_END);
     const b=Math.max(Math.sin(Math.PI*u),0);
-    gv[i]=0.36*Math.pow(b,1.5);
+    gv[i]=0.468*Math.pow(b,1.5);
     fv[i]=350+1150*Math.pow(b,1.2);
   }
   const src=noiseSrc(), f=AC.createBiquadFilter(), g=AC.createGain();
