@@ -34,6 +34,8 @@ const LINES=TEXTS.map(txt=>{
 const PALETTE=[[255,59,48],[255,149,0],[255,204,0],[52,199,89],[0,122,255],[175,82,222]];
 const DC=LIGHTS.map(l=>Math.hypot(l[1]-20,l[2]-20));
 const MAXDC=Math.max.apply(null,DC);
+const LD=LIGHTS.map(l=>Math.hypot(l[8]-20,l[9]-20));
+const MAXLD=Math.max.apply(null,LD);
 const DT=LIGHTS.map(l=>Math.hypot(l[4]-LIGHTS[TARGET_IDX][4], l[5]-LIGHTS[TARGET_IDX][5]));
 const MAXDT=Math.max.apply(null,DT);
 const S_RING=4.65;
@@ -142,8 +144,9 @@ const TZOOM_END=FLIP_END+2000;
 const THOLD_END=TZOOM_END+5000;
 const GZOOM_END=THOLD_END+1800;
 const GMORPH_END=GZOOM_END+1000;
-const GHOLD_END=GMORPH_END+3500;
-const CYCLE=GHOLD_END+1500;
+const FLY_START=GMORPH_END+2000;
+const GHOLD_END=FLY_START+2000;
+const CYCLE=GHOLD_END+1000;
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
 /* the board tumbles for five seconds along an irregular path: two full
@@ -252,6 +255,14 @@ function gridPos(i,t){
     const e= t>=GMORPH_END ? 1 : ease((t-GZOOM_END)/1000);
     gx=lerp(gx,l[8],e); gy=lerp(gy,l[9],e);
   }
+  if(t>=FLY_START){
+    const ld=LD[i], st=FLY_START+(1-ld/MAXLD)*1000, u=(t-st)/1000;
+    if(u>0){
+      const p= u>=1 ? 1 : u<0.5 ? 2*u*u*u : 0.25+1.5*(u-0.5);
+      const d=ld||1;
+      gx+=(l[8]-20)/d*75*p; gy+=(l[9]-20)/d*75*p;
+    }
+  }
   return [gx,gy];
 }
 /* the manual list: a line flies to its light when the line is read */
@@ -283,7 +294,7 @@ function frame(now){
   ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
   const cam=cameraAt(t), ZF=zfAt(t);
   let alpha=1;
-  if(t>GHOLD_END) alpha=Math.max(0,1-(t-GHOLD_END)/1500);
+  if(t>GHOLD_END) alpha=Math.max(0,1-(t-GHOLD_END)/1000);
   ctx.save(); ctx.globalAlpha=alpha;
   const SX=p=>W/2+(p[0]-cam.cx)*cam.scale;
   const SY=p=>H/2+(p[1]-cam.cy)*cam.scale;
@@ -424,13 +435,13 @@ function frame(now){
   ctx.restore();
   /* titles, the centre caption and the pin callouts, in screen space */
   ctx.textBaseline="middle";
-  const RED="255,59,48", titlePx=Math.round(H*0.062);
+  const RED="255,59,48", titlePx=Math.round(H*0.0496);
   const aTitle1= t<500 ? t/500 : t<4500 ? 1 : t<5000 ? 1-(t-4500)/500 : 0;
   if(aTitle1>0){
     ctx.textAlign="center";
     ctx.font="bold "+titlePx+"px Arial,Helvetica,sans-serif";
     ctx.fillStyle="rgba("+RED+","+(aTitle1*alpha).toFixed(3)+")";
-    ctx.fillText("Part 1: Plot lights and find the center light", W/2, H*0.30);
+    ctx.fillText("Part 1: Plot lights and find the center light", W/2, H*0.24);
   }
   const aCap= t<IDENT_START ? 0 : t<IDENT_START+500 ? (t-IDENT_START)/500
     : t<CHOLD_END ? 1 : t<CHOLD_END+500 ? 1-(t-CHOLD_END)/500 : 0;
@@ -441,20 +452,30 @@ function frame(now){
     ctx.fillStyle="rgba("+RED+","+(aCap*alpha).toFixed(3)+")";
     ctx.fillText("The center light is ID 1594!", SX(p), SY(p)-H*0.20);
   }
+  const aCap2= t<FLIP_END ? 0 : t<FLIP_END+500 ? (t-FLIP_END)/500
+    : t<THOLD_END ? 1 : t<THOLD_END+500 ? 1-(t-THOLD_END)/500 : 0;
+  if(aCap2>0){
+    const p=POS[TARGET_IDX];
+    ctx.textAlign="center";
+    ctx.font="bold "+Math.max(6,Math.round(H*0.04*ZF/4))+"px Arial,Helvetica,sans-serif";
+    ctx.fillStyle="rgba(255,190,60,"+(aCap2*alpha).toFixed(3)+")";
+    ctx.fillText("Light 2026 is at (31, 47)!", SX(p), SY(p)-H*0.20);
+  }
   const aTitle2= t<PULL_END ? 0 : t<PULL_END+500 ? (t-PULL_END)/500
-    : t<PULL_END+5500 ? 1 : t<PULL_END+6000 ? 1-(t-(PULL_END+5500))/500 : 0;
+    : t<PINS_END ? 1 : t<PINS_END+500 ? 1-(t-PINS_END)/500 : 0;
   if(aTitle2>0){
     ctx.textAlign="center";
     ctx.font="bold "+titlePx+"px Arial,Helvetica,sans-serif";
     ctx.fillStyle="rgba("+RED+","+(aTitle2*alpha).toFixed(3)+")";
-    ctx.fillText("Part 2: Orient and find ID 2026!", W/2, H*0.30);
+    ctx.fillText("Part 2: Orient and find ID 2026!", W/2, H*0.24);
   }
   ctx.textAlign="left";
   ctx.font="bold "+Math.round(H*0.036)+"px Arial,Helvetica,sans-serif";
   const callX=Math.min(W/2+(41.2-cam.cx)*cam.scale+10, W-190);
+  const tf= t<PINS_END ? 1 : t<PINS_END+500 ? 1-(t-PINS_END)/500 : 0;
   for(let k=0;k<3;k++){
-    if(pinF[k]<=0) continue;
-    ctx.fillStyle=PIN_COLORS[k].replace("rgb","rgba").replace(")",","+(pinF[k]*alpha).toFixed(3)+")");
+    if(pinF[k]*tf<=0) continue;
+    ctx.fillStyle=PIN_COLORS[k].replace("rgb","rgba").replace(")",","+(pinF[k]*tf*alpha).toFixed(3)+")");
     ctx.fillText("Point "+(k+1)+"!", callX, H/2+(k-1)*Math.round(H*0.05));
   }
   /* video style scrubber in the bottom margin */
