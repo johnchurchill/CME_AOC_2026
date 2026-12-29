@@ -67,7 +67,14 @@ const GLIDE_MS=320;
 const SHOVEL_T=(POINTS.length-1)*STEP_MS;
 const ZOOM_END=SHOVEL_T+3000;
 const HOLD_END=ZOOM_END+15000;
-const CYCLE=HOLD_END+1500;
+const PULL_END=HOLD_END+3000;
+const X_T=PULL_END+2000;
+const XZOOM_END=X_T+2000;
+const XHOLD_END=XZOOM_END+5000;
+const CYCLE=XHOLD_END+1500;
+const XPT={name:"X",x:11005,y:11361};
+const FKN_PT={name:"FKN",x:10865,y:11228};
+const FSW_PT={name:"FSWWJM",x:10725,y:11095};
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
 function baseCamera(t){
@@ -87,10 +94,28 @@ function cameraAt(t){
   if(!base || t<SHOVEL_T) return base;
   const full=camTarget(POINTS.length,W,H);
   const zoom={cx:SHOVEL.x, cy:SHOVEL.y, scale:full.scale*5};
-  if(t>=ZOOM_END) return zoom;
-  const e=ease((t-SHOVEL_T)/3000);
-  return { cx:lerp(base.cx,zoom.cx,e), cy:lerp(base.cy,zoom.cy,e),
-           scale:lerp(base.scale,zoom.scale,e) };
+  const xzoom={cx:XPT.x, cy:XPT.y, scale:full.scale*2.5};
+  if(t<ZOOM_END){ const e=ease((t-SHOVEL_T)/3000);
+    return { cx:lerp(base.cx,zoom.cx,e), cy:lerp(base.cy,zoom.cy,e),
+             scale:lerp(base.scale,zoom.scale,e) }; }
+  if(t<HOLD_END) return zoom;
+  if(t<PULL_END){ const e=ease((t-HOLD_END)/3000);
+    return { cx:lerp(zoom.cx,full.cx,e), cy:lerp(zoom.cy,full.cy,e),
+             scale:lerp(zoom.scale,full.scale,e) }; }
+  if(t<X_T) return full;
+  if(t<XZOOM_END){ const e=ease((t-X_T)/2000);
+    return { cx:lerp(full.cx,xzoom.cx,e), cy:lerp(full.cy,xzoom.cy,e),
+             scale:lerp(full.scale,xzoom.scale,e) }; }
+  return xzoom;
+}
+function zfAt(t){
+  if(t<SHOVEL_T) return 1;
+  if(t<ZOOM_END) return lerp(1,5,ease((t-SHOVEL_T)/3000));
+  if(t<HOLD_END) return 5;
+  if(t<PULL_END) return lerp(5,1,ease((t-HOLD_END)/3000));
+  if(t<X_T) return 1;
+  if(t<XZOOM_END) return lerp(1,2.5,ease((t-X_T)/2000));
+  return 2.5;
 }
 let T0=null;
 function frame(now){
@@ -99,10 +124,10 @@ function frame(now){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
   const cam=cameraAt(t);
-  const ZF = t<SHOVEL_T ? 1 : t>=ZOOM_END ? 5 : lerp(1,5,ease((t-SHOVEL_T)/3000));
+  const ZF = zfAt(t);
   if(cam){
     let alpha=1;
-    if(t>HOLD_END) alpha=Math.max(0,1-(t-HOLD_END)/1500);
+    if(t>XHOLD_END) alpha=Math.max(0,1-(t-XHOLD_END)/1500);
     ctx.save(); ctx.globalAlpha=alpha;
     let k=0;
     while(k<POINTS.length && t>=k*STEP_MS) k++;
@@ -121,13 +146,14 @@ function frame(now){
     /* the SHOVEL dependency DAG in green: base web at 5x width once zoomed,
        and during the pause its edges light up one at a time in light green,
        100ms each, ordered by distance so the light sweeps steadily inward to SHOVEL, looping */
-    if(t>=SHOVEL_T){
-      const ga=(Math.min(1,(t-SHOVEL_T)/600)*0.45).toFixed(3);
+    if(t>=SHOVEL_T && t<PULL_END){
+      const gfade= t<=HOLD_END ? 1 : 1-(t-HOLD_END)/3000;
+      const ga=(Math.min(1,(t-SHOVEL_T)/600)*0.45*gfade).toFixed(3);
       ctx.strokeStyle="rgba(46,230,107,"+ga+")"; ctx.lineWidth=2*ZF;
       ctx.beginPath();
       for(const e of DAG_EDGES){ ctx.moveTo(SX(e.p),SY(e.p)); ctx.lineTo(SX(e.q),SY(e.q)); }
       ctx.stroke();
-      if(t>=ZOOM_END){
+      if(t>=ZOOM_END && t<HOLD_END){
         const hi=DAG_EDGES[Math.floor((t-ZOOM_END)/100)%DAG_EDGES.length];
         ctx.strokeStyle="rgba(141,255,184,1)"; ctx.lineWidth=2*ZF;
         ctx.beginPath(); ctx.moveTo(SX(hi.p),SY(hi.p)); ctx.lineTo(SX(hi.q),SY(hi.q)); ctx.stroke();
@@ -154,6 +180,39 @@ function frame(now){
       const la=shovel?1:1-age/1000;
       ctx.fillStyle=shovel?"rgba(255,59,48,1)":"rgba(255,255,255,"+la.toFixed(3)+")";
       ctx.fillText(p.name, SX(p)+8*ZF, SY(p)-1);
+    }
+    /* Part 2 act: the full system also fixes FKN and FSWWJM, and FKN is the
+       exact midpoint of FSWWJM and X, so X lands where the line through FKN
+       reaches the same distance again on the other side */
+    if(t>=PULL_END){
+      const sp=Math.min(1,(t-PULL_END)/2000);
+      ctx.font=Math.round(11*ZF)+"px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
+      for(const p of [FSW_PT,FKN_PT]){
+        ctx.globalAlpha=alpha*sp;
+        ctx.beginPath(); ctx.arc(SX(p),SY(p),3*ZF,0,6.29);
+        ctx.fillStyle="rgb(176,176,176)"; ctx.fill();
+        ctx.fillStyle="rgba(255,255,255,0.9)";
+        ctx.fillText(p.name, SX(p)+8*ZF, SY(p)-1);
+      }
+      ctx.globalAlpha=alpha;
+      ctx.strokeStyle="rgba(255,190,60,0.9)"; ctx.lineWidth=2*ZF;
+      const seg=(a,b,f)=>{ ctx.beginPath(); ctx.moveTo(SX(a),SY(a));
+        ctx.lineTo(SX(a)+(SX(b)-SX(a))*f, SY(a)+(SY(b)-SY(a))*f); ctx.stroke(); };
+      if(sp<0.5) seg(FSW_PT,FKN_PT,sp*2);
+      else { seg(FSW_PT,FKN_PT,1); seg(FKN_PT,XPT,(sp-0.5)*2); }
+      if(t>=X_T){
+        const sx=SX(XPT), sy=SY(XPT), r=9*ZF;
+        ctx.strokeStyle="rgba(255,190,60,1)"; ctx.lineWidth=2.5*ZF;
+        ctx.beginPath();
+        ctx.moveTo(sx-r,sy-r); ctx.lineTo(sx+r,sy+r);
+        ctx.moveTo(sx-r,sy+r); ctx.lineTo(sx+r,sy-r);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx,sy,3*ZF,0,6.29); ctx.fillStyle="#ffbe3c"; ctx.fill();
+        ctx.beginPath(); ctx.arc(sx,sy,(6+2*Math.sin(now/280))*ZF,0,6.29);
+        ctx.strokeStyle="rgba(255,190,60,0.55)"; ctx.lineWidth=1.5; ctx.stroke();
+        ctx.fillStyle="rgba(255,190,60,1)";
+        ctx.fillText("X", sx+11*ZF, sy-1);
+      }
     }
     ctx.restore();
   }
