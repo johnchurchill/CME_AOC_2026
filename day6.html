@@ -79,6 +79,46 @@ let READ_SLOT=[];
 let ADJ=[], WIRES=[];
 let ADD_SLOT=[], LASTWIRE=[], APP_T=[];
 let SETTLE_SLOT=[];
+/* Build phase motion. A light whose place is not yet known sits
+   at a random scatter point. When wires join lights into a
+   cluster, the cluster becomes an island: its true shape in a
+   random one of the eight orientations, anchored where it
+   formed. Joining an island means flying to it, and an island
+   that outgrows its anchor slides to fit, bumping its lights
+   along. When a cluster locks, each of its lights flies home. */
+let SCAT=null, MOVES=[];
+function dtrans(r, dx, dy){
+  switch(r&7){
+    case 0: return [dx,dy]; case 1: return [dx,-dy]; case 2: return [-dx,dy]; case 3: return [-dx,-dy];
+    case 4: return [dy,dx]; case 5: return [dy,-dx]; case 6: return [-dy,dx]; default: return [-dy,-dx];
+  }
+}
+function framePos(f, l){ const d=dtrans(f.rot, l[1]-CTR, l[2]-CTR); return [CTR+d[0]+f.ax, CTR+d[1]+f.ay]; }
+function clampFrame(f, mem){
+  let mnx=1e9, mxx=-1e9, mny=1e9, mxy=-1e9;
+  for(const m of mem){ const d=dtrans(f.rot, LIGHTS[m][1]-CTR, LIGHTS[m][2]-CTR);
+    if(d[0]<mnx) mnx=d[0]; if(d[0]>mxx) mxx=d[0]; if(d[1]<mny) mny=d[1]; if(d[1]>mxy) mxy=d[1]; }
+  const lox=-CTR-mnx, hix=CTR-mxx, loy=-CTR-mny, hiy=CTR-mxy;
+  f.ax= lox>hix ? (lox+hix)/2 : Math.min(Math.max(f.ax,lox),hix);
+  f.ay= loy>hiy ? (loy+hiy)/2 : Math.min(Math.max(f.ay,loy),hiy);
+}
+function posAt(i, bt){
+  const mv=MOVES[i]; let x=SCAT[i*2], y=SCAT[i*2+1];
+  for(let k=0;k<mv.length;k++){ const m=mv[k];
+    if(bt<m.t0) break;
+    if(bt>=m.t1){ x=m.x1; y=m.y1; continue; }
+    const e=ease((bt-m.t0)/(m.t1-m.t0));
+    return [lerp(m.x0,m.x1,e), lerp(m.y0,m.y1,e)];
+  }
+  return [x,y];
+}
+function addMove(i, t0, x1, y1){
+  const p=posAt(i, t0), mv=MOVES[i];
+  while(mv.length && mv[mv.length-1].t0>=t0) mv.pop();
+  if(mv.length){ const last=mv[mv.length-1];
+    if(last.t1>t0){ last.t1=t0; last.x1=p[0]; last.y1=p[1]; } }
+  mv.push({t0:t0, t1:t0+650, x0:p[0], y0:p[1], x1:x1, y1:y1});
+}
 let MAX_SETTLE=0;
 let STREAM_END=0, IDENT_START=0, WAVE1_END=0, CZOOM_END=0, CHOLD_END=0,
     PULL_END=0, PINS_END=0, FLIP_END=0, TZOOM_END=0, THOLD_END=0,
@@ -180,12 +220,8 @@ function zfAt(t){
 function gridPos(i,t){
   const l=LIGHTS[i];
   const bt2=Math.max(0,t-BUILD_DELAY);
-  const st=Math.max(SETTLE_SLOT[i]*STEP_MS, APP_T[i]);
   let gx,gy;
-  if(bt2<st){ gx=l[1]+l[6]; gy=l[2]+l[7]; }
-  else if(bt2<st+650){ const e=ease((bt2-st)/650);
-    gx=lerp(l[1]+l[6],l[1],e); gy=lerp(l[2]+l[7],l[2],e); }
-  else { gx=l[1]; gy=l[2]; }
+  { const p=posAt(i,bt2); gx=p[0]; gy=p[1]; }
   if(t>=PINS_END && t<FLIP_END){ const fp=tumblePos(l,t); gx=fp[0]; gy=fp[1]; }
   else if(t>=FLIP_END){ gx=l[4]; gy=l[5]; }
   if(t>=GZOOM_END){
@@ -745,8 +781,14 @@ function buildData(data){
     if(READ_SLOT[li]===ADD_SLOT[ln.head]) ADD_LINE[ln.head]=li;
     for(const nb of ln.nbrs) if(READ_SLOT[li]===ADD_SLOT[nb]) ADD_LINE[nb]=li;
   });
+  SCAT=new Float32Array(N*2); MOVES=LIGHTS.map(()=>[]);
+  for(let i=0;i<N;i++){ const r=mulberry32(LIGHTS[i][0]*7919+13);
+    SCAT[i*2]=1+r()*(2*CTR-2); SCAT[i*2+1]=1+r()*(2*CTR-2); }
   SETTLE_SLOT=new Array(N).fill(-1);
   { const parent=LIGHTS.map((_,i)=>i), members=LIGHTS.map((_,i)=>[i]), locked=new Set();
+    const frames=new Map(), homed=new Set(), frameRand=mulberry32(987654321);
+    function moveMember(m, tau, f){ if(homed.has(m)) return;
+      const p=framePos(f, LIGHTS[m]); addMove(m, tau, p[0], p[1]); }
     const bySlot=Array.from({length:NL},()=>[]);
     LINES.forEach((ln,li)=>bySlot[READ_SLOT[li]].push(ln));
     function find(a){ while(parent[a]!==a){ parent[a]=parent[parent[a]]; a=parent[a]; } return a; }
@@ -756,8 +798,27 @@ function buildData(data){
           let ra=find(ln.head), rb=find(nb);
           if(ra===rb) continue;
           if(members[ra].length<members[rb].length){ const tmp=ra; ra=rb; rb=tmp; }
+          const fa=frames.get(ra), fb=frames.get(rb), rbMem=members[rb].slice();
           parent[rb]=ra; members[ra]=members[ra].concat(members[rb]); members[rb]=[];
           if(locked.has(rb)){ locked.delete(rb); locked.add(ra); }
+          const tau=s*STEP_MS;
+          if(!fa && !fb){
+            const f={rot:Math.floor(frameRand()*8), ax:0, ay:0};
+            const pa=posAt(ln.head,tau), pb=posAt(nb,tau);
+            const qa=framePos(f,LIGHTS[ln.head]), qb=framePos(f,LIGHTS[nb]);
+            f.ax=(pa[0]+pb[0])/2-(qa[0]+qb[0])/2; f.ay=(pa[1]+pb[1])/2-(qa[1]+qb[1])/2;
+            clampFrame(f, members[ra]); frames.set(ra,f);
+            moveMember(ln.head,tau,f); moveMember(nb,tau,f);
+          } else if(fa){
+            const bx=fa.ax, by=fa.ay;
+            clampFrame(fa, members[ra]);
+            const shifted= fa.ax!==bx || fa.ay!==by;
+            if(fb) frames.delete(rb);
+            for(const m of members[ra]){
+              if(rbMem.indexOf(m)>=0) moveMember(m,tau,fa);
+              else if(shifted) moveMember(m,tau,fa);
+            }
+          }
         }
       }
       for(let r=0;r<N;r++){
@@ -766,7 +827,8 @@ function buildData(data){
       }
       for(const r of locked){
         if(parent[r]!==r) continue;
-        for(const m of members[r]) if(SETTLE_SLOT[m]<0) SETTLE_SLOT[m]=s;
+        for(const m of members[r]) if(SETTLE_SLOT[m]<0){ SETTLE_SLOT[m]=s;
+          homed.add(m); addMove(m, Math.max(s*STEP_MS, APP_T[m]), LIGHTS[m][1], LIGHTS[m][2]); }
       }
     } }
   MAX_SETTLE=Math.max.apply(null, SETTLE_SLOT);
@@ -786,7 +848,8 @@ function buildData(data){
   DEPART=new Map();
   LINES.forEach((ln,li)=>{
     const hl=LIGHTS[ln.head];
-    DEPART.set(li,{tau:READ_SLOT[li]*STEP_MS, tx:hl[1]+hl[6], ty:hl[2]+hl[7]});
+    const dp=posAt(ln.head, READ_SLOT[li]*STEP_MS+500);
+    DEPART.set(li,{tau:READ_SLOT[li]*STEP_MS, tx:dp[0], ty:dp[1]});
   });
   for(const [li,d] of DEPART){
     let s=0;
