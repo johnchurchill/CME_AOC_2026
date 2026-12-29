@@ -338,6 +338,7 @@ const BOTCOLORS=["#39c2ff","#ffcf5c","#3ddc97","#ff8fb2","#b49aff","#ff9f5c"];
 let li=0, P=null, dist=null, state=[], history=[], moves=0;
 let mode="P2", selected=0;           // Part 1: index of selected robot
 let anim=null;                      // {from,to,t0,dur,dir}
+let moveQueue=[];                   // presses made during an animation are queued, never dropped
 let ripples=[], sparks=[];
 let solving=false, playing=false, playTimer=null;
 let soundOn=true, AC=null;
@@ -365,7 +366,7 @@ function loadLevel(i){
   li=i; const lvl=LEVELS[i];
   P=parseLevel(lvl); dist=distField(P);
   state=sortedState(P.start); history=[]; moves=0; selected=0;
-  anim=null; ripples=[]; sparks=[];
+  anim=null; moveQueue=[]; ripples=[]; sparks=[];
   cv.width=Math.max(560,P.W*44); cv.height=P.H*44+8;
   snow=Array.from({length:60},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,
     r:Math.random()*1.8+0.4,s:Math.random()*0.35+0.12,ph:Math.random()*6.28}));
@@ -402,7 +403,8 @@ function updateProduct(){
 }
 
 function doMove(dir){
-  if(anim||solving||playing) return;
+  if(solving||playing) return;
+  if(anim){ if(moveQueue.length<24) moveQueue.push(dir); return; }
   if(mode==="P2"){
     const ns=stepBroadcast(P,state,dir);
     if(keyOf(ns)===keyOf(state)){ sndBlock(); setMsg("Every robot is facing a wall. Nothing moved, but in the real puzzle that broadcast would still count. Here it is free."); return; }
@@ -630,7 +632,11 @@ function draw(now){
       bf=bf||p;
       return [bf[0]+(p[0]-bf[0])*e, bf[1]+(p[1]-bf[1])*e];
     });
-    if(t>=1) anim=null;
+    if(t>=1){ anim=null;
+      if(moveQueue.length && !solving && !playing){
+        const d=moveQueue.shift(); setTimeout(()=>doMove(d),10);
+      }
+    }
   }
   pos.forEach((p,i)=>{
     const cx=(p[0]+0.5)*cell, cy=(p[1]+0.5)*ch, rad=cell*0.32;
