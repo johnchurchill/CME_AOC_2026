@@ -36,7 +36,8 @@ const DC=LIGHTS.map(l=>Math.hypot(l[1]-20,l[2]-20));
 const MAXDC=Math.max.apply(null,DC);
 const DT=LIGHTS.map(l=>Math.hypot(l[4]-LIGHTS[TARGET_IDX][4], l[5]-LIGHTS[TARGET_IDX][5]));
 const MAXDT=Math.max.apply(null,DT);
-const STEP1=2000/(Math.ceil(MAXDC/1.55)+3), STEP2=2000/(Math.ceil(MAXDT/1.55)+3);
+const S_RING=4.65;
+const V1=(MAXDC+8*S_RING)/2000, V2=(MAXDT+8*S_RING)/2000;
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function fit(){
@@ -280,20 +281,25 @@ function frame(now){
     const st=SETTLE_SLOT[i]*STEP_MS;
     const settledF= t<st ? 0 : t>=st+650 ? 1 : ease((t-st)/650);
     const appear=Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/300);
-    const g=Math.round(lerp(255,112,Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/5000)));
+    const g=Math.round(lerp(255,64,Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/5000)));
     let r=g, gg=g, b=g;
     const bright=lerp(0.5,1,settledF)*appear;
     r=Math.round(r*bright); gg=Math.round(gg*bright); b=Math.round(b*bright);
-    /* rainbow identification waves: discrete rings of lights switch
-       hard on in a colour, then off, the lit rings separated by dark
-       rings, stepping in from the edge onto the light being identified */
+    /* rainbow identification waves: a train of eight rings, each
+       keeping its own colour, starts beyond the border of the grid and
+       travels in on the light being identified. Rings land on the
+       target one after another, so the lit rings dwindle to three,
+       then two, then one, then none. A light is lit only while a ring
+       is passing over it: hard on, hard off, dark rings between. */
     if(t>=IDENT_START && t<WAVE1_END && i!==CENTER_IDX){
-      const bd=Math.floor(DC[i]/1.55), stp=Math.floor((t-IDENT_START)/STEP1);
-      if((bd+stp)%3===0){ const c=PALETTE[Math.floor((bd+stp)/3)%6]; r=c[0]; gg=c[1]; b=c[2]; }
+      const base=(MAXDC+S_RING)-V1*(t-IDENT_START);
+      const u=(DC[i]-base)/S_RING, j=Math.round(u);
+      if(j>=0 && j<8 && Math.abs(u-j)<=1/6){ const c=PALETTE[j%6]; r=c[0]; gg=c[1]; b=c[2]; }
     }
     if(t>=FLIP_END && t<FLIP_END+2000 && i!==TARGET_IDX){
-      const bd=Math.floor(DT[i]/1.55), stp=Math.floor((t-FLIP_END)/STEP2);
-      if((bd+stp)%3===0){ const c=PALETTE[Math.floor((bd+stp)/3)%6]; r=c[0]; gg=c[1]; b=c[2]; }
+      const base=(MAXDT+S_RING)-V2*(t-FLIP_END);
+      const u=(DT[i]-base)/S_RING, j=Math.round(u);
+      if(j>=0 && j<8 && Math.abs(u-j)<=1/6){ const c=PALETTE[j%6]; r=c[0]; gg=c[1]; b=c[2]; }
     }
     if(i===CENTER_IDX){
       const cf= t<WAVE1_END ? 0 : t<PULL_END ? Math.min(1,(t-WAVE1_END)/250) : 0;
