@@ -24,11 +24,11 @@ function resolveOrder(){
       let p=null, parents=[];
       if(ins.kind==="at") p=[ins.x,ins.y];
       else if(ins.kind==="from"&&known.has(ins.ref)){
-        const q=known.get(ins.ref); p=[q[0]+ins.dx, q[1]+ins.dy]; parents=[ins.ref];
+        const q=known.get(ins.ref); p=[q.x+ins.dx, q.y+ins.dy]; parents=[ins.ref];
       }
       else if(ins.kind==="between"&&known.has(ins.a)&&known.has(ins.b)){
         const u=known.get(ins.a), v=known.get(ins.b);
-        p=[(u[0]+v[0])/2,(u[1]+v[1])/2]; parents=[ins.a, ins.b];
+        p=[(u.x+v.x)/2,(u.y+v.y)/2]; parents=[ins.a, ins.b];
       }
       if(p){ const pt={name:ins.name,x:p[0],y:p[1],parents};
         known.set(ins.name,pt); order.push(pt); progress=true; }
