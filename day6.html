@@ -116,24 +116,31 @@ const CHOLD_END=CZOOM_END+6000;
 const PULL_END=CHOLD_END+2500;
 const PINS_END=PULL_END+2700;
 const FLIP_END=PINS_END+5000;
-const RINGS2_END=FLIP_END+2600;
+const RINGS2_END=FLIP_END+3000;
 const TZOOM_END=RINGS2_END+2000;
 const THOLD_END=TZOOM_END+5000;
 const CYCLE=THOLD_END+1500;
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
-/* the eight ways to turn or flip the board, and the flip sequence;
-   the last one is the true placement */
-const SYMS=[
-  (x,y)=>[x,y], (x,y)=>[x,40-y], (x,y)=>[40-x,y], (x,y)=>[40-x,40-y],
-  (x,y)=>[y,x], (x,y)=>[y,40-x], (x,y)=>[40-y,x], (x,y)=>[40-y,40-x]
-];
-const FLIP_SEQ=[0,4,3,6,2,7,5,3,6,4,1];
-function flipPos(l,t){
-  const seg=Math.min(FLIP_SEQ.length-2, Math.floor((t-PULL_END-2700)/500));
-  const e=ease(Math.min(1,Math.max(0,((t-PULL_END-2700)-seg*500)/500)));
-  const a=SYMS[FLIP_SEQ[seg]](l[1],l[2]), b=SYMS[FLIP_SEQ[seg+1]](l[1],l[2]);
-  return [lerp(a[0],b[0],e), lerp(a[1],b[1],e)];
+/* the board tumbles for five seconds: it spins in its plane while
+   flipping over, both motions sharing one velocity profile that eases
+   in over half a second, runs at full speed, and eases out over the
+   last half second, rest to rest. One full spin and one and a half
+   flips land it exactly on the true placement. */
+function angleProgress(ms){
+  const T=5000, r=500, x=Math.min(T,Math.max(0,ms)), total=T-r;
+  let a;
+  if(x<r) a=x*x/(2*r);
+  else if(x<=T-r) a=r/2+(x-r);
+  else { const u=x-(T-r); a=r/2+(T-2*r)+u-u*u/(2*r); }
+  return a/total;
+}
+function tumblePos(l,t){
+  const A=angleProgress(t-PINS_END);
+  const th=2*Math.PI*A, ph=3*Math.PI*A;
+  const u=l[1]-20, v=(l[2]-20)*Math.cos(ph);
+  return [20 + u*Math.cos(th) - v*Math.sin(th),
+          20 + u*Math.sin(th) + v*Math.cos(th)];
 }
 /* camera targets per number of lines read */
 function buildTargets(){
@@ -201,7 +208,7 @@ function gridPos(i,t){
   else if(t<st+650){ const e=ease((t-st)/650);
     gx=lerp(l[1]+l[6],l[1],e); gy=lerp(l[2]+l[7],l[2],e); }
   else { gx=l[1]; gy=l[2]; }
-  if(t>=PINS_END && t<FLIP_END){ const fp=flipPos(l,t); gx=fp[0]; gy=fp[1]; }
+  if(t>=PINS_END && t<FLIP_END){ const fp=tumblePos(l,t); gx=fp[0]; gy=fp[1]; }
   else if(t>=FLIP_END){ gx=l[4]; gy=l[5]; }
   return [gx,gy];
 }
@@ -285,6 +292,7 @@ function frame(now){
       r=Math.round(lerp(r,255,goldF)); gg=Math.round(lerp(gg,190,goldF)); b=Math.round(lerp(b,60,goldF));
     }
     let radius=3*ZF*lerp(0.73,1,settledF);
+    if(i===TARGET_IDX) radius*=lerp(1,3,goldF);
     const pk=PIN_IDX.indexOf(i);
     if(pk>=0 && pinF[pk]>0){
       radius=3*ZF*lerp(1,3,pinF[pk]);
@@ -305,11 +313,12 @@ function frame(now){
   /* red circles closing in on light 2026 */
   if(t>=FLIP_END && t<RINGS2_END && VIS[TARGET_IDX]){
     const p=POS[TARGET_IDX], sx=SX(p), sy=SY(p);
+    const R0=Math.hypot(W,H)/2+60;
     for(let k2=0;k2<3;k2++){
-      const ph=((t-FLIP_END)/1300 + k2/3)%1;
-      ctx.beginPath(); ctx.arc(sx,sy,lerp(130,12,ph),0,6.29);
-      ctx.strokeStyle="rgba(255,59,48,"+((1-ph)*0.9).toFixed(3)+")";
-      ctx.lineWidth=2; ctx.stroke();
+      const ph=((t-FLIP_END)/1600 + k2/3)%1;
+      ctx.beginPath(); ctx.arc(sx,sy,R0*Math.pow(1-ph,1.6)+2,0,6.29);
+      ctx.strokeStyle="rgba(255,59,48,"+(Math.sin(Math.PI*Math.min(1,ph*1.08))*0.85).toFixed(3)+")";
+      ctx.lineWidth=2.5; ctx.stroke();
     }
   }
   /* stream labels: the light's ID, its base just northeast of the point */
@@ -325,10 +334,10 @@ function frame(now){
   /* the centre light's ID, large, while it holds */
   if(t>=CENTER_FLASH && t<PULL_END){
     const p=POS[CENTER_IDX];
-    ctx.font=Math.round(11*ZF)+"px ui-monospace,Menlo,monospace";
-    ctx.textBaseline="middle";
+    ctx.font=Math.round(10*ZF)+"px ui-monospace,Menlo,monospace";
+    ctx.textAlign="left"; ctx.textBaseline="alphabetic";
     ctx.fillStyle="rgba(255,59,48,1)";
-    ctx.fillText("1594", SX(p)+9*ZF, SY(p)-1);
+    ctx.fillText("1594", SX(p)+4*ZF, SY(p)-5*ZF);
   }
   /* light 2026 and its airfield coordinates, under the zoom */
   if(t>=RINGS2_END){
@@ -336,9 +345,9 @@ function frame(now){
     ctx.textBaseline="middle";
     ctx.font=Math.round(11*ZF)+"px ui-monospace,Menlo,monospace";
     ctx.fillStyle="rgba(255,190,60,"+zoomE2.toFixed(3)+")";
-    ctx.fillText("2026", SX(p)+9*ZF, SY(p)-10*ZF);
+    ctx.fillText("2026", SX(p)+15*ZF, SY(p)-10*ZF);
     ctx.font=Math.round(8*ZF)+"px ui-monospace,Menlo,monospace";
-    ctx.fillText("(31, 47)", SX(p)+9*ZF, SY(p)+8*ZF);
+    ctx.fillText("(31, 47)", SX(p)+15*ZF, SY(p)+8*ZF);
   }
   /* the manual, medium green at the upper left, flowing off the bottom */
   ctx.font="13px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
