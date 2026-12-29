@@ -462,7 +462,7 @@ function frame(now){
      colour to its pin, stopping short of the dot. The labels stack
      in the same top to bottom order as the pins themselves, so the
      lines never cross. */
-  const pinPts=[0,1,2].map(k=>{ const p=POS[PIN_IDX[k]]; return [SX(p), SY(p)]; });
+  const pinPts=[0,1,2].map(k=>{ const p=gridPos(PIN_IDX[k],t); return [SX(p), SY(p)]; });
   const order=[0,1,2].sort((a,b)=>pinPts[a][1]-pinPts[b][1]);
   const labY={};
   {
