@@ -39,10 +39,11 @@ function resolveOrder(){
 }
 const POINTS=resolveOrder();
 const SHOVEL=POINTS[POINTS.length-1];
-const DAG_EDGES=[]; { const seen=new Set([SHOVEL]), stack=[SHOVEL];
-  while(stack.length){ const p=stack.pop();
-    for(const q of p.parentPts){ DAG_EDGES.push([p,q]);
-      if(!seen.has(q)){ seen.add(q); stack.push(q); } } } }
+const DAG_EDGES=[]; { const depth=new Map([[SHOVEL,0]]), queue=[SHOVEL];
+  while(queue.length){ const p=queue.shift();
+    for(const q of p.parentPts){ DAG_EDGES.push({p,q,d:depth.get(p)});
+      if(!depth.has(q)){ depth.set(q,depth.get(p)+1); queue.push(q); } } }
+  DAG_EDGES.sort((a,b)=>b.d-a.d); }
 function camTarget(k,W,H){
   const pts=POINTS.slice(0,k);
   let cx=0, cy=0;
@@ -65,7 +66,7 @@ const STEP_MS=Math.max(40, Math.round(30000/POINTS.length));
 const GLIDE_MS=320;
 const SHOVEL_T=(POINTS.length-1)*STEP_MS;
 const ZOOM_END=SHOVEL_T+3000;
-const HOLD_END=ZOOM_END+10000;
+const HOLD_END=ZOOM_END+15000;
 const CYCLE=HOLD_END+1500;
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
@@ -117,13 +118,20 @@ function frame(now){
         ctx.beginPath(); ctx.moveTo(SX(p),SY(p)); ctx.lineTo(SX(q),SY(q)); ctx.stroke();
       }
     }
-    /* the SHOVEL dependency DAG, traced in green once SHOVEL is found */
+    /* the SHOVEL dependency DAG in green: base web at 5x width once zoomed,
+       and during the pause its edges light up one at a time in light green,
+       100ms each, farthest from SHOVEL first, looping */
     if(t>=SHOVEL_T){
-      const ga=(Math.min(1,(t-SHOVEL_T)/600)*0.9).toFixed(3);
-      ctx.strokeStyle="rgba(46,230,107,"+ga+")"; ctx.lineWidth=2;
+      const ga=(Math.min(1,(t-SHOVEL_T)/600)*0.45).toFixed(3);
+      ctx.strokeStyle="rgba(46,230,107,"+ga+")"; ctx.lineWidth=2*ZF;
       ctx.beginPath();
-      for(const e of DAG_EDGES){ ctx.moveTo(SX(e[0]),SY(e[0])); ctx.lineTo(SX(e[1]),SY(e[1])); }
+      for(const e of DAG_EDGES){ ctx.moveTo(SX(e.p),SY(e.p)); ctx.lineTo(SX(e.q),SY(e.q)); }
       ctx.stroke();
+      if(t>=ZOOM_END){
+        const hi=DAG_EDGES[Math.floor((t-ZOOM_END)/100)%DAG_EDGES.length];
+        ctx.strokeStyle="rgba(141,255,184,1)"; ctx.lineWidth=2*ZF;
+        ctx.beginPath(); ctx.moveTo(SX(hi.p),SY(hi.p)); ctx.lineTo(SX(hi.q),SY(hi.q)); ctx.stroke();
+      }
     }
     /* points: 3px, white at birth, fading to light gray over 5 seconds */
     for(let i=0;i<k;i++){
