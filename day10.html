@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BROADCAST — Advent of Code 2026 · Day 10 · CME Edition</title>
+<meta name="description" content="One signal moves every robot. A playable version of Advent of Code 2026 Day 10 (Icy Expanse, Part 2 broadcast rules) with a live A* solver.">
+<style>
+  :root{
+    --bg:#060b18; --panel:#0c1526; --panel2:#101d36; --line:#22345c;
+    --ink:#e8eefc; --dim:#93a5cc; --accent:#39c2ff; --gold:#ffcf5c;
+    --green:#3ddc97; --red:#ff6b7a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;}
+  body{min-height:100vh;background:
+    radial-gradient(1100px 600px at 70% -10%, #14305e 0%, transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, #0d2b45 0%, transparent 55%),
+    var(--bg);}
+  header{max-width:1180px;margin:0 auto;padding:22px 18px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px}
+  h1{font-size:30px;margin:0;letter-spacing:.14em}
+  h1 .thin{color:var(--accent)}
+  .sub{color:var(--dim);font-size:14px}
+  .badge{border:1px solid var(--line);background:var(--panel);color:var(--gold);
+    padding:3px 10px;border-radius:999px;font-size:12px;letter-spacing:.08em}
+  main{max-width:1180px;margin:0 auto;padding:10px 18px 30px;display:grid;
+    grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .boardwrap{background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:16px;padding:14px;position:relative}
+  canvas#board{display:block;width:100%;height:auto;border-radius:10px;background:#081120}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+  .card h3{margin:0 0 8px;font-size:12px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+  .big{font-size:26px;font-weight:700}
+  .row{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0;font-size:14px}
+  .row span:first-child{color:var(--dim)}
+  .levels{display:flex;gap:7px;flex-wrap:wrap}
+  .lvl{border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:10px;padding:7px 0;width:46px;text-align:center;cursor:pointer;font-size:14px}
+  .lvl.active{border-color:var(--accent);color:var(--accent);font-weight:700}
+  .lvl .stars{display:block;font-size:10px;color:var(--gold);letter-spacing:1px;min-height:12px}
+  button.act{display:block;width:100%;margin:6px 0;padding:10px;border-radius:10px;cursor:pointer;
+    border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px;text-align:left}
+  button.act:hover{border-color:var(--accent)}
+  button.act.primary{background:#123a63;border-color:var(--accent);font-weight:700}
+  button.act:disabled{opacity:.45;cursor:default}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{flex:1;padding:9px 4px;background:var(--panel2);color:var(--dim);border:0;cursor:pointer;font-size:13px}
+  .seg button.on{background:#123a63;color:var(--ink);font-weight:700}
+  .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);
+    gap:6px;justify-content:center;margin:4px auto}
+  .dpad button{border-radius:12px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font-size:19px;cursor:pointer}
+  .dpad button:active{background:#123a63}
+  .dpad .blank{border:0;background:transparent;cursor:default}
+  .note{font-size:13px;color:var(--dim);line-height:1.5}
+  .note b{color:var(--ink)}
+  #msg{min-height:20px;font-size:14px;color:var(--gold)}
+  .gauge{height:8px;background:#0a1220;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+  .gauge>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));width:0%}
+  footer{max-width:1180px;margin:0 auto;padding:0 18px 34px;color:var(--dim);font-size:13px;line-height:1.6}
+  footer b{color:var(--ink)}
+  /* intro / win overlay */
+  .overlay{position:fixed;inset:0;background:rgba(3,6,14,.78);display:flex;
+    align-items:center;justify-content:center;z-index:20;padding:16px}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    max-width:640px;width:100%;padding:26px 28px;max-height:92vh;overflow:auto}
+  .sheet h2{margin:0 0 4px;font-size:24px;letter-spacing:.06em}
+  .sheet h4{margin:16px 0 4px;color:var(--accent);font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+  .sheet p{margin:6px 0;font-size:14.5px;line-height:1.55;color:#c9d6f2}
+  .sheet p b{color:#fff}
+  .sheet .cta{display:inline-block;margin-top:16px;background:#123a63;border:1px solid var(--accent);
+    color:#fff;padding:11px 22px;border-radius:11px;font-size:15px;cursor:pointer;font-weight:700}
+  .hidden{display:none!important}
+  .kbd{background:#1a2a49;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+    padding:0 6px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<header>
+  <h1>BROAD<span class="thin">CAST</span></h1>
+  <span class="badge">ADVENT OF CODE 2026 · DAY 10 · ICY EXPANSE</span>
+  <span class="badge">CME EDITION · ONE SIGNAL, EVERY BOT</span>
+  <span class="sub">One arrow press moves <b>every</b> robot at once. Get them all onto shelters at the same moment.</span>
+</header>
+
+<main>
+  <div class="boardwrap">
+    <canvas id="board" width="760" height="560"></canvas>
+    <div id="msg"></div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3>Region</h3>
+      <div class="levels" id="levels"></div>
+      <div class="row"><span>Now playing</span><b id="lvlName">—</b></div>
+      <div class="row"><span>Robots</span><b id="lvlBots">—</b></div>
+    </div>
+
+    <div class="card">
+      <h3>Scoreboard</h3>
+      <div class="row"><span id="countLabel">Broadcasts used</span><span class="big" id="moves">0</span></div>
+      <div class="row"><span>Best possible (A* par)</span><b id="par">—</b></div>
+      <div class="row"><span>Docked right now</span><b id="docked">0 / 0</b></div>
+      <div class="row"><span>Farthest bot from a shelter</span><b id="heur">—</b></div>
+      <div class="gauge"><div id="heurBar"></div></div>
+      <div class="note" style="margin-top:7px">That farthest-bot distance is the A* heuristic. The solver never overestimates with it, so the first solution it finds is provably the shortest.</div>
+    </div>
+
+    <div class="card">
+      <h3>Mode</h3>
+      <div class="seg">
+        <button id="modeP2" class="on">Part 2 · Broadcast</button>
+        <button id="modeP1">Part 1 · One at a time</button>
+      </div>
+      <div class="note" id="modeNote" style="margin-top:8px">Every press moves all robots. Walls are brakes: a robot facing a wall stays put, even on a shelter.</div>
+    </div>
+
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="dpad">
+        <span class="blank"></span><button data-dir="U">▲</button><span class="blank"></span>
+        <button data-dir="L">◀</button><button data-dir="X" title="Undo">↩</button><button data-dir="R">▶</button>
+        <span class="blank"></span><button data-dir="D">▼</button><span class="blank"></span>
+      </div>
+      <div class="note" style="text-align:center"><span class="kbd">←↑↓→</span> or <span class="kbd">WASD</span> move · <span class="kbd">Z</span> undo · <span class="kbd">X</span> reset<br>In Part 1 mode, click a robot to select it first.</div>
+    </div>
+
+    <div class="card">
+      <h3>The Solver</h3>
+      <button class="act primary" id="solveBtn">▶&nbsp; Show me the A* solution</button>
+      <button class="act" id="hintBtn">💡&nbsp; Hint: one good broadcast</button>
+      <div class="row"><span>States explored</span><b id="explored">—</b></div>
+      <div class="note">The solver searches joint positions of all robots at once. Watch how much bigger that space is than one robot's path.</div>
+    </div>
+
+    <div class="card">
+      <h3>Campaign · The Day 10 Answer</h3>
+      <div class="note">In the real puzzle the answer is the <b>product</b> of the region minima. Clear regions at par to build it:</div>
+      <div class="big" id="product" style="margin-top:6px">?</div>
+      <div class="note" id="productNote">No regions banked yet.</div>
+    </div>
+
+    <div class="card">
+      <button class="act" id="helpBtn">?&nbsp; How Day 10 works</button>
+      <button class="act" id="soundBtn">🔊&nbsp; Sound: on</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <b>The CME reskin, if you want it:</b> the robots are order-routing bots in the colocation cage, a broadcast is a market-wide signal that hits every desk at once, and the shelters are clearing bays. The math does not change at all, which is rather the point.
+  Built as a single self-contained HTML file. No libraries, no build step. The A* solver, the BFS distance fields and the game all run in your browser.
+</footer>
+
+<!-- ============ INTRO ============ -->
+<div class="overlay" id="intro">
+  <div class="sheet">
+    <h2>Day 10 in 30 seconds</h2>
+    <p><i>Icy Expanse.</i> Robot crews are out on a frozen lake. Every robot has to end up standing on a shelter, and in each region all of them have to be sheltered <b>at the same time</b>.</p>
+    <h4>Part 1 · the easy world</h4>
+    <p>You move <b>one robot at a time</b>. The robots sit in separate compartments and never interact, so each one is just a shortest path problem (breadth-first search). A region scores the <b>sum</b> of its robots' shortest paths, and the final answer is the <b>product</b> of the region scores.</p>
+    <h4>Part 2 · one word changes</h4>
+    <p>Instructions are now <b>broadcast</b>. One direction moves <b>every robot simultaneously</b>. A robot facing a wall stays put. A robot already on a shelter will wander straight off it if the broadcast says so. Now the robots interfere with each other, and you need the shortest sequence of broadcasts that lands everyone on a shelter on the very same move. That is a search over the <b>joint positions of all robots</b>, solved with <b>A*</b>, guided by one number: the distance of the farthest robot from any shelter.</p>
+    <h4>The trick to learn</h4>
+    <p><b>Walls are brakes.</b> Park a finished robot against a wall, pointing into it, and extra broadcasts leave it exactly where it is while the stragglers catch up. Every level here is beaten that way.</p>
+    <p>Try Part 1 mode in the sidebar if you want to feel how much easier life was before the broadcast rule.</p>
+    <button class="cta" id="startBtn">Start broadcasting →</button>
+  </div>
+</div>
+
+<!-- ============ WIN ============ -->
+<div class="overlay hidden" id="win">
+  <div class="sheet" style="max-width:460px;text-align:center">
+    <h2 id="winTitle">Region cleared</h2>
+    <p id="winText"></p>
+    <p id="winStars" style="font-size:30px;color:var(--gold);letter-spacing:6px"></p>
+    <button class="cta" id="nextBtn">Next region →</button>
+    <button class="cta" id="stayBtn" style="background:var(--panel2);border-color:var(--line);margin-left:8px">Keep playing</button>
+  </div>
+</div>
+
+<script id="core">
+"use strict";
+/* ================= Core puzzle logic (pure, testable) =================
+   Tiles: # wall · . floor · @ robot start · S shelter
+   Broadcast move: every robot tries to step in the direction; a robot
+   whose target is a wall stays. If two robots would land on the same
+   tile, both stay (never happens in these hand-built regions).
+   Robots are indistinguishable: a state is a sorted list of positions.
+===================================================================== */
+const DIRS = { U:[0,-1], D:[0,1], L:[-1,0], R:[1,0] };
+
+const LEVELS = [
+  { name:"First Signal", sub:"One robot. Learn the lake.",
+    par:6, sol:"RRRDRD",
+    map:[
+      "#######",
+      "#@....#",
+      "#.##..#",
+      "#...#S#",
+      "#######"] },
+  { name:"Pin and Catch Up", sub:"Park the short robot on its shelter, hard against the wall. Then let the long one arrive.",
+    par:6, sol:"RRRRRR",
+    map:[
+      "#########",
+      "#@..S####",
+      "#@.....S#",
+      "#########"] },
+  { name:"Twin Pits", sub:"Two identical compartments. One broadcast sequence solves both at once. Part 1 would charge you double.",
+    par:13, sol:"RRDDRRUURRRDD",
+    map:[
+      "##########",
+      "#@..#....#",
+      "#.#.#.##.#",
+      "#.#....#S#",
+      "##########",
+      "#@..#....#",
+      "#.#.#.##.#",
+      "#.#....#S#",
+      "##########"] },
+  { name:"Three Lanes, One Jog", sub:"The middle lane has to dip. The dip broadcasts are free for the straight lanes: their robots are walled in above and below.",
+    par:14, sol:"RRRRRRDDRRRRRR",
+    map:[
+      "###############",
+      "#@...........S#",
+      "###############",
+      "#@......#######",
+      "#######.#######",
+      "#######......S#",
+      "###############",
+      "#@...........S#",
+      "###############"] },
+  { name:"Broadcast Finale", sub:"Four lanes, two jogs, one up and one down. Order matters: the down jog must happen while the up jog robot is still in its lower lane.",
+    par:20, sol:"RRRDDRRRRRRRUURRRRRR",
+    map:[
+      "###################",
+      "#@...............S#",
+      "###################",
+      "#@...##############",
+      "####.#############",
+      "####.............S#",
+      "###################",
+      "###########......S#",
+      "###########.#######",
+      "#@..........#######",
+      "###################",
+      "#@...............S#",
+      "###################"] },
+];
+
+function parseLevel(lvl){
+  const walls=new Set(), shelters=new Set(), bots=[];
+  let W=0,H=lvl.map.length;
+  lvl.map.forEach((row,y)=>{ W=Math.max(W,row.length);
+    [...row].forEach((ch,x)=>{
+      if(ch==='#') walls.add(x+","+y);
+      else if(ch==='S') shelters.add(x+","+y);
+      else if(ch==='@') bots.push([x,y]);
+    });});
+  return {W,H,walls,shelters,start:bots};
+}
+function keyOf(state){ return state.map(p=>p[0]+","+p[1]).join("|"); }
+function sortedState(arr){ return arr.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]); }
+
+/* BFS distance from every open tile to the nearest shelter */
+function distField(P){
+  const dist=new Map(), q=[];
+  P.shelters.forEach(s=>{ dist.set(s,0); q.push(s.split(",").map(Number)); });
+  while(q.length){
+    const [x,y]=q.shift(), d=dist.get(x+","+y);
+    for(const k in DIRS){ const nx=x+DIRS[k][0], ny=y+DIRS[k][1], kk=nx+","+ny;
+      if(!P.walls.has(kk) && !dist.has(kk) && nx>=0 && ny>=0 && nx<P.W && ny<P.H){
+        dist.set(kk,d+1); q.push([nx,ny]); } }
+  }
+  return dist;
+}
+function stepBroadcast(P, state, dir){
+  const [dx,dy]=DIRS[dir], targets=[], seen=new Set(); let dup=false;
+  for(const [x,y] of state){
+    let nx=x+dx, ny=y+dy;
+    if(P.walls.has(nx+","+ny)){ nx=x; ny=y; }
+    const kk=nx+","+ny;
+    if(seen.has(kk)) dup=true;
+    seen.add(kk); targets.push([nx,ny]);
+  }
+  if(dup) return state; /* collision: nobody moves (not used by these levels) */
+  return sortedState(targets);
+}
+function isGoal(P, state){
+  if(state.length!==P.shelters.size) return false;
+  return state.every(p=>P.shelters.has(p[0]+","+p[1]));
+}
+function heuristic(P, dist, state){
+  let h=0; for(const p of state){ const d=dist.get(p[0]+","+p[1]); if(d===undefined) return 999; if(d>h) h=d; }
+  return h;
+}
+/* A* over joint states. Runs in slices via a generator so the page can
+   show the frontier growing instead of freezing. */
+function* astar(P, dist){
+  const start=sortedState(P.start), sk=keyOf(start);
+  const open=[{s:start,k:sk,g:0,f:heuristic(P,dist,start)}];
+  const came=new Map([[sk,null]]), gs=new Map([[sk,0]]);
+  let explored=0;
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++) if(open[i].f<open[bi].f) bi=i;
+    const cur=open.splice(bi,1)[0]; explored++;
+    if(isGoal(P,cur.s)){
+      const path=[]; let k=cur.k;
+      while(came.get(k)){ path.push(came.get(k).dir); k=came.get(k).prev; }
+      path.reverse();
+      return {path, explored};
+    }
+    if(explored%400===0) yield {explored};
+    for(const dir in DIRS){
+      const ns=stepBroadcast(P,cur.s,dir);
+      if(ns===cur.s) continue;
+      const nk=keyOf(ns), ng=cur.g+1;
+      if(gs.has(nk) && gs.get(nk)<=ng) continue;
+      gs.set(nk,ng); came.set(nk,{prev:cur.k,dir});
+      open.push({s:ns,k:nk,g:ng,f:ng+heuristic(P,dist,ns)});
+    }
+  }
+  return {path:null, explored};
+}
+</script>
+
+<script>
+"use strict";
+/* ================= Game ================= */
+const $=id=>document.getElementById(id);
+const cv=$("board"), ctx=cv.getContext("2d");
+const BOTCOLORS=["#39c2ff","#ffcf5c","#3ddc97","#ff8fb2","#b49aff","#ff9f5c"];
+
+let li=0, P=null, dist=null, state=[], history=[], moves=0;
+let mode="P2", selected=0;           // Part 1: index of selected robot
+let anim=null;                      // {from,to,t0,dur,dir}
+let ripples=[], sparks=[];
+let solving=false, playing=false, playTimer=null;
+let soundOn=true, AC=null;
+let best=JSON.parse(localStorage.getItem("bcast_best")||"{}");
+let banked=JSON.parse(localStorage.getItem("bcast_banked")||"[]");
+let snow=[];
+
+function beep(freq,dur,type,vol,when){
+  if(!soundOn) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime+(when||0);
+    o.type=type||"sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.05,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+const sndMove =()=>beep(340,0.07,"triangle",0.04);
+const sndBlock=()=>beep(120,0.09,"square",0.03);
+const sndDock =()=>{beep(660,0.12,"sine",0.05); beep(990,0.16,"sine",0.04,0.07);};
+const sndWin  =()=>[523,659,784,1047].forEach((f,i)=>beep(f,0.22,"triangle",0.05,i*0.09));
+
+function loadLevel(i){
+  stopPlayback(); solving=false; $("solveBtn").disabled=false;
+  li=i; const lvl=LEVELS[i];
+  P=parseLevel(lvl); dist=distField(P);
+  state=sortedState(P.start); history=[]; moves=0; selected=0;
+  anim=null; ripples=[]; sparks=[];
+  cv.width=Math.max(560,P.W*44); cv.height=P.H*44+8;
+  snow=Array.from({length:60},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,
+    r:Math.random()*1.8+0.4,s:Math.random()*0.35+0.12,ph:Math.random()*6.28}));
+  document.querySelectorAll(".lvl").forEach((el,j)=>el.classList.toggle("active",j===i));
+  $("lvlName").textContent=(i+1)+". "+lvl.name;
+  $("lvlBots").textContent=P.start.length+(P.start.length>1?" robots":" robot");
+  $("par").textContent = mode==="P2" ? lvl.par : part1Par();
+  $("explored").textContent="—";
+  setMsg(lvl.sub);
+  updateHUD(); draw(0);
+}
+function part1Par(){ return P.start.reduce((a,p)=>a+(dist.get(p[0]+","+p[1])||0),0); }
+function setMsg(t){ $("msg").textContent=t; }
+
+function dockedCount(){ return state.filter(p=>P.shelters.has(p[0]+","+p[1])).length; }
+function updateHUD(){
+  $("moves").textContent=moves;
+  $("countLabel").textContent = mode==="P2" ? "Broadcasts used" : "Single moves used";
+  $("docked").textContent=dockedCount()+" / "+P.start.length;
+  const h=heuristic(P,dist,state);
+  $("heur").textContent=h;
+  const par = mode==="P2" ? LEVELS[li].par : part1Par();
+  $("heurBar").style.width=Math.max(0,100-(h/Math.max(par,1))*100)+"%";
+  updateProduct();
+}
+function updateProduct(){
+  if(!banked.length){ $("product").textContent="?"; $("productNote").textContent="No regions banked yet."; return; }
+  const parts=banked.map(i=>LEVELS[i].par);
+  const prod=parts.reduce((a,b)=>a*b,1);
+  $("product").textContent=parts.join(" × ")+" = "+prod.toLocaleString();
+  $("productNote").textContent = banked.length===LEVELS.length
+    ? "That is the full Day 10 style answer for these five regions."
+    : banked.length+" of "+LEVELS.length+" regions banked at par.";
+}
+
+function doMove(dir){
+  if(anim||solving||playing) return;
+  if(mode==="P2"){
+    const ns=stepBroadcast(P,state,dir);
+    if(keyOf(ns)===keyOf(state)){ sndBlock(); setMsg("Every robot is facing a wall. Nothing moved, but in the real puzzle that broadcast would still count. Here it is free."); return; }
+    history.push(state); state=ns; moves++;
+    startAnim(dir); sndMove();
+    ripples.push({t0:performance.now()});
+  }else{
+    const bot=state[selected]; if(!bot) return;
+    const [dx,dy]=DIRS[dir]; let nx=bot[0]+dx, ny=bot[1]+dy;
+    if(P.walls.has(nx+","+ny)){ sndBlock(); return; }
+    if(state.some((p,j)=>j!==selected&&p[0]===nx&&p[1]===ny)){ sndBlock(); return; }
+    history.push(state.map(p=>p.slice()));
+    const ns=state.map(p=>p.slice()); ns[selected]=[nx,ny];
+    state=sortedState(ns); selected=state.findIndex(p=>p[0]===nx&&p[1]===ny);
+    moves++; startAnim(dir); sndMove();
+  }
+  updateHUD();
+  if(isGoal(P,state)){ sndDock(); setTimeout(onWin,420); }
+  else if(dockedCount()>0) setMsg(dockedCount()+" of "+state.length+" sheltered. Careful: the next broadcast moves the sheltered ones too, unless they are pinned.");
+}
+function startAnim(dir){
+  anim={t0:performance.now(),dur:170,dir};
+  const prev=history[history.length-1];
+  anim.from=prev; anim.to=state;
+}
+function undo(){
+  if(anim||solving||playing||!history.length) return;
+  state=history.pop(); moves=Math.max(0,moves-1); selected=0;
+  updateHUD(); draw(0); setMsg("Undone.");
+}
+function reset(){ if(solving||playing) return; loadLevel(li); }
+
+/* ---------- solver ---------- */
+function runSolver(cb){
+  solving=true; $("solveBtn").disabled=true; setMsg("A* is searching the joint state space…");
+  const gen=astar(P,dist);
+  (function slice(){
+    const t0=performance.now();
+    let r;
+    do{ r=gen.next(); if(r.value&&r.value.explored) $("explored").textContent=r.value.explored.toLocaleString(); }
+    while(!r.done && performance.now()-t0<24);
+    if(!r.done){ setTimeout(slice,0); return; }
+    solving=false; $("solveBtn").disabled=false;
+    $("explored").textContent=r.value.explored.toLocaleString();
+    cb(r.value.path);
+  })();
+}
+$("solveBtn").onclick=()=>{
+  if(mode!=="P2"){ setMode("P2"); }
+  loadLevel(li);
+  runSolver(path=>{
+    if(!path){ setMsg("The solver found no solution. That should not happen on a hand-built region."); return; }
+    setMsg("A* found the optimal "+path.length+" broadcasts after exploring "+$("explored").textContent+" joint states. Playing it back…");
+    playPath(path);
+  });
+};
+$("hintBtn").onclick=()=>{
+  if(mode!=="P2"){ setMsg("Hints are for broadcast mode. Switch to Part 2 first."); return; }
+  const saveState=state, saveHist=history, saveMoves=moves;
+  const P2=P, d2=dist; // solver works from the CURRENT state: temporarily re-root
+  const Pcur={W:P.W,H:P.H,walls:P.walls,shelters:P.shelters,start:state};
+  const gen=astar(Pcur,d2); let r;
+  const t0=performance.now();
+  do{ r=gen.next(); }while(!r.done && performance.now()-t0<3000);
+  if(r.done&&r.value.path&&r.value.path.length){
+    setMsg("Hint: broadcast "+({U:"up ↑",D:"down ↓",L:"left ←",R:"right →"})[r.value.path[0]]+" next. From here the solver needs "+r.value.path.length+" more.");
+  }else setMsg("The hint solver is still thinking. Try Show me the A* solution instead.");
+  state=saveState; history=saveHist; moves=saveMoves;
+};
+function playPath(path){
+  playing=true; let i=0;
+  const stepFn=()=>{
+    if(i>=path.length){ playing=false; return; }
+    const dir=path[i++];
+    history.push(state); state=stepBroadcast(P,state,dir); moves++;
+    startAnim(dir); sndMove(); ripples.push({t0:performance.now()});
+    updateHUD();
+    if(isGoal(P,state)){ sndDock(); setTimeout(onWin,420); playing=false; return; }
+    playTimer=setTimeout(stepFn,260);
+  };
+  stepFn();
+}
+function stopPlayback(){ playing=false; if(playTimer) clearTimeout(playTimer); }
+
+/* ---------- win ---------- */
+function onWin(){
+  sndWin();
+  const par = mode==="P2" ? LEVELS[li].par : part1Par();
+  const key=li+"_"+mode;
+  if(!best[key]||moves<best[key]) best[key]=moves;
+  localStorage.setItem("bcast_best",JSON.stringify(best));
+  let stars = moves<=par?3 : moves<=par+2?2 : 1;
+  if(mode==="P2"&&moves<=par&&!banked.includes(li)){ banked.push(li); banked.sort(); localStorage.setItem("bcast_banked",JSON.stringify(banked)); }
+  buildLevelChips(); updateProduct();
+  $("winTitle").textContent = mode==="P2" ? "All sheltered, simultaneously" : "All sheltered";
+  $("winText").innerHTML = "Region <b>"+LEVELS[li].name+"</b> cleared in <b>"+moves+"</b> "+
+    (mode==="P2"?"broadcasts":"moves")+". Par is <b>"+par+"</b>."+
+    (moves<=par?" You matched the A* optimum.":" Walls are brakes. Pin a finished robot and let the others catch up.");
+  $("winStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
+  $("nextBtn").style.display = li<LEVELS.length-1 ? "" : "none";
+  $("win").classList.remove("hidden");
+}
+$("nextBtn").onclick=()=>{ $("win").classList.add("hidden"); loadLevel(Math.min(li+1,LEVELS.length-1)); };
+$("stayBtn").onclick=()=>{ $("win").classList.add("hidden"); loadLevel(li); };
+
+/* ---------- mode ---------- */
+function setMode(m){
+  mode=m;
+  $("modeP2").classList.toggle("on",m==="P2");
+  $("modeP1").classList.toggle("on",m==="P1");
+  $("modeNote").textContent = m==="P2"
+    ? "Every press moves all robots. Walls are brakes: a robot facing a wall stays put, even on a shelter."
+    : "Part 1 rules: click a robot, then move only it. Each robot is a separate shortest path, and the region score is the sum.";
+  loadLevel(li);
+}
+$("modeP2").onclick=()=>setMode("P2");
+$("modeP1").onclick=()=>setMode("P1");
+
+/* ---------- input ---------- */
+document.addEventListener("keydown",e=>{
+  if(!$("intro").classList.contains("hidden")||!$("win").classList.contains("hidden")) return;
+  const k=e.key.toLowerCase();
+  const map={arrowup:"U",w:"U",arrowdown:"D",s:"D",arrowleft:"L",a:"L",arrowright:"R",d:"R"};
+  if(map[k]){ e.preventDefault(); doMove(map[k]); }
+  else if(k==="z") undo();
+  else if(k==="x") reset();
+});
+document.querySelectorAll(".dpad button").forEach(b=>{
+  b.onclick=()=>{ const d=b.dataset.dir; if(d==="X") undo(); else doMove(d); };
+});
+cv.addEventListener("click",e=>{
+  if(mode!=="P1") return;
+  const r=cv.getBoundingClientRect(), cell=cv.width/P.W;
+  const x=Math.floor((e.clientX-r.left)*cv.width/r.width/cell), y=Math.floor((e.clientY-r.top)*cv.height/r.height/(cv.height/P.H));
+  const idx=state.findIndex(p=>p[0]===x&&p[1]===y);
+  if(idx>=0){ selected=idx; draw(0); }
+});
+$("helpBtn").onclick=()=>$("intro").classList.remove("hidden");
+$("startBtn").onclick=()=>$("intro").classList.add("hidden");
+$("soundBtn").onclick=()=>{ soundOn=!soundOn; $("soundBtn").textContent=soundOn?"🔊  Sound: on":"🔇  Sound: off"; };
+
+/* ---------- level chips ---------- */
+function buildLevelChips(){
+  const box=$("levels"); box.innerHTML="";
+  LEVELS.forEach((lvl,i)=>{
+    const d=document.createElement("div"); d.className="lvl"+(i===li?" active":"");
+    const b=best[i+"_P2"];
+    const st=b?(b<=lvl.par?3:b<=lvl.par+2?2:1):0;
+    d.innerHTML=(i+1)+'<span class="stars">'+"★".repeat(st)+"</span>";
+    d.title=lvl.name; d.onclick=()=>loadLevel(i);
+    box.appendChild(d);
+  });
+}
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+let cracks=[];
+function seedCracks(){
+  cracks=[]; let s=12345+li*999;
+  const rnd=()=>{ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; };
+  for(let i=0;i<P.W*P.H;i++){ if(rnd()<0.3){ const x=i%P.W,y=(i/P.W)|0;
+    cracks.push({x,y,a:rnd()*6.28,l:rnd()*0.3+0.12}); } }
+}
+function draw(now){
+  const cell=cv.width/P.W, ch=cv.height/P.H;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const g=ctx.createLinearGradient(0,0,0,cv.height);
+  g.addColorStop(0,"#0a1830"); g.addColorStop(1,"#060d1c");
+  ctx.fillStyle=g; ctx.fillRect(0,0,cv.width,cv.height);
+  // floor tiles
+  for(let y=0;y<P.H;y++)for(let x=0;x<P.W;x++){
+    if(P.walls.has(x+","+y)) continue;
+    ctx.fillStyle=(x+y)%2?"rgba(70,130,200,0.05)":"rgba(70,130,200,0.10)";
+    ctx.fillRect(x*cell+1,y*ch+1,cell-2,ch-2);
+  }
+  ctx.strokeStyle="rgba(140,190,255,0.16)"; ctx.lineWidth=1;
+  for(const c of cracks){ const cx=(c.x+0.5)*cell, cy=(c.y+0.5)*ch;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(c.a)*cell*c.l, cy+Math.sin(c.a)*cell*c.l); ctx.stroke(); }
+  // shelters
+  const pulse=0.5+0.5*Math.sin(now/420);
+  P.shelters.forEach(s=>{
+    const [x,y]=s.split(",").map(Number);
+    const occupied=state.some(p=>p[0]===x&&p[1]===y);
+    ctx.save();
+    ctx.shadowColor=occupied?"#3ddc97":"#39c2ff"; ctx.shadowBlur=14+8*pulse;
+    rr(x*cell+6,y*ch+6,cell-12,ch-12,9);
+    ctx.fillStyle=occupied?"rgba(61,220,151,0.35)":"rgba(57,194,255,0.20)"; ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle=occupied?"#3ddc97":"#39c2ff"; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=occupied?"#b8ffe2":"#bfe9ff";
+    ctx.font="bold "+(cell*0.34)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(occupied?"✓":"S", x*cell+cell/2, y*ch+ch/2+1);
+    ctx.restore();
+  });
+  // walls: ice blocks / racks
+  for(let y=0;y<P.H;y++)for(let x=0;x<P.W;x++){
+    if(!P.walls.has(x+","+y)) continue;
+    const grd=ctx.createLinearGradient(x*cell,y*ch,x*cell,(y+1)*ch);
+    grd.addColorStop(0,"#33507e"); grd.addColorStop(0.5,"#22385e"); grd.addColorStop(1,"#16263f");
+    rr(x*cell+1.5,y*ch+1.5,cell-3,ch-3,6); ctx.fillStyle=grd; ctx.fill();
+    ctx.strokeStyle="rgba(160,205,255,0.35)"; ctx.lineWidth=1; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x*cell+cell*0.3,y*ch+ch*0.62); ctx.lineTo(x*cell+cell*0.5,y*ch+ch*0.3); ctx.lineTo(x*cell+cell*0.7,y*ch+ch*0.62);
+    ctx.strokeStyle="rgba(190,225,255,0.28)"; ctx.stroke();
+  }
+  // broadcast ripples
+  ripples=ripples.filter(r=>now-r.t0<700);
+  for(const r of ripples){
+    const t=(now-r.t0)/700, rad=t*Math.max(cv.width,cv.height)*0.75;
+    ctx.beginPath(); ctx.arc(cv.width/2,-10,rad,0,6.29);
+    ctx.strokeStyle="rgba(57,194,255,"+(0.35*(1-t))+")"; ctx.lineWidth=3; ctx.stroke();
+  }
+  // robots (animated positions)
+  let pos=state;
+  if(anim&&anim.from){
+    const t=Math.min(1,(now-anim.t0)/anim.dur), e=1-Math.pow(1-t,3);
+    const used=new Set();
+    pos=state.map(p=>{
+      // match each robot to its nearest previous position
+      let bf=null,bd=1e9;
+      anim.from.forEach((f,fi)=>{ if(used.has(fi))return;
+        const d=(f[0]-p[0])*(f[0]-p[0])+(f[1]-p[1])*(f[1]-p[1]);
+        if(d<bd){bd=d;bf=f;used.add(fi);} });
+      bf=bf||p;
+      return [bf[0]+(p[0]-bf[0])*e, bf[1]+(p[1]-bf[1])*e];
+    });
+    if(t>=1) anim=null;
+  }
+  pos.forEach((p,i)=>{
+    const cx=(p[0]+0.5)*cell, cy=(p[1]+0.5)*ch, rad=cell*0.32;
+    const docked=P.shelters.has(state[i][0]+","+state[i][1]);
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(cx,cy+rad*0.95,rad*0.8,rad*0.25,0,0,6.29);
+    ctx.fillStyle="rgba(0,0,0,0.35)"; ctx.fill();
+    if(docked){ ctx.beginPath(); ctx.arc(cx,cy,rad*1.25,0,6.29);
+      ctx.strokeStyle="rgba(61,220,151,"+(0.5+0.3*pulse)+")"; ctx.lineWidth=2; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(cx,cy,rad,0,6.29);
+    const bg=ctx.createRadialGradient(cx-rad*0.35,cy-rad*0.4,rad*0.2,cx,cy,rad);
+    bg.addColorStop(0,"#ffffff"); bg.addColorStop(0.25,BOTCOLORS[i%BOTCOLORS.length]); bg.addColorStop(1,"#12325e");
+    ctx.fillStyle=bg; ctx.fill();
+    ctx.lineWidth=mode==="P1"&&selected===i?3:1.5;
+    ctx.strokeStyle=mode==="P1"&&selected===i?"#ffcf5c":"rgba(255,255,255,0.65)"; ctx.stroke();
+    // antenna
+    ctx.beginPath(); ctx.moveTo(cx,cy-rad); ctx.lineTo(cx,cy-rad*1.35); ctx.strokeStyle="#dfeaff"; ctx.lineWidth=2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx,cy-rad*1.42,rad*0.13,0,6.29); ctx.fillStyle="#ff6b7a"; ctx.fill();
+    // eyes
+    ctx.beginPath(); ctx.arc(cx-rad*0.32,cy-rad*0.08,rad*0.13,0,6.29); ctx.arc(cx+rad*0.32,cy-rad*0.08,rad*0.13,0,6.29);
+    ctx.fillStyle="#0a1526"; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx,cy+rad*0.38,rad*0.3,0.15,3.0); ctx.strokeStyle="#0a1526"; ctx.lineWidth=1.6; ctx.stroke();
+    ctx.restore();
+  });
+  // snow
+  ctx.fillStyle="rgba(255,255,255,0.5)";
+  for(const f of snow){ f.y+=f.s; f.x+=Math.sin(now/900+f.ph)*0.15;
+    if(f.y>cv.height){ f.y=-2; f.x=Math.random()*cv.width; }
+    ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,6.29); ctx.fill(); }
+  requestAnimationFrame(draw);
+}
+
+/* ---------- boot ---------- */
+const _load=loadLevel;
+loadLevel=function(i){ _load(i); seedCracks(); buildLevelChips(); };
+buildLevelChips();
+loadLevel(0);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
