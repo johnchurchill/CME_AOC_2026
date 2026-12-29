@@ -31,7 +31,11 @@ const LINES=TEXTS.map(txt=>{
   return {head: ID2IDX.get(+txt.slice(0,dash)),
           nbrs: txt.slice(dash+1).split(",").map(s=>ID2IDX.get(+s))};
 });
-const RING=LIGHTS.map(l=>Math.max(Math.abs(l[1]-20),Math.abs(l[2]-20)));
+const PALETTE=[[255,59,48],[255,149,0],[255,204,0],[52,199,89],[0,122,255],[175,82,222]];
+const DC=LIGHTS.map(l=>Math.hypot(l[1]-20,l[2]-20));
+const MAXDC=Math.max.apply(null,DC);
+const DT=LIGHTS.map(l=>Math.hypot(l[4]-LIGHTS[TARGET_IDX][4], l[5]-LIGHTS[TARGET_IDX][5]));
+const MAXDT=Math.max.apply(null,DT);
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function fit(){
@@ -109,15 +113,14 @@ const SETTLE_SLOT=new Array(N).fill(-1);
 })();
 const MAX_SETTLE=Math.max.apply(null, SETTLE_SLOT);
 const STREAM_END=MAX_SETTLE*STEP_MS+700;
-const RINGS_END=STREAM_END+3700;
-const CENTER_FLASH=STREAM_END+3400;
-const CZOOM_END=RINGS_END+2500;
+const IDENT_START=STREAM_END+300;
+const WAVE1_END=IDENT_START+2000;
+const CZOOM_END=IDENT_START+2500;
 const CHOLD_END=CZOOM_END+3000;
 const PULL_END=CHOLD_END+2500;
 const PINS_END=PULL_END+2700;
 const FLIP_END=PINS_END+5000;
-const RINGS2_END=FLIP_END+3000;
-const TZOOM_END=RINGS2_END+2000;
+const TZOOM_END=FLIP_END+2000;
 const THOLD_END=TZOOM_END+5000;
 const CYCLE=THOLD_END+1500;
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
@@ -176,27 +179,27 @@ function baseCamera(t){
 }
 function cameraAt(t){
   const full=TGT[NL];
-  if(t<RINGS_END) return baseCamera(t);
+  if(t<IDENT_START) return baseCamera(t);
   const zoomC={cx:20, cy:20, scale:full.scale*4};
-  if(t<CZOOM_END){ const e=ease((t-RINGS_END)/2500), b=baseCamera(t);
+  if(t<CZOOM_END){ const e=ease((t-IDENT_START)/2500), b=baseCamera(t);
     return {cx:lerp(b.cx,zoomC.cx,e), cy:lerp(b.cy,zoomC.cy,e), scale:lerp(b.scale,zoomC.scale,e)}; }
   if(t<CHOLD_END) return zoomC;
   if(t<PULL_END){ const e=ease((t-CHOLD_END)/2500);
     return {cx:lerp(zoomC.cx,full.cx,e), cy:lerp(zoomC.cy,full.cy,e), scale:lerp(zoomC.scale,full.scale,e)}; }
-  if(t<RINGS2_END) return full;
+  if(t<FLIP_END) return full;
   const tl=LIGHTS[TARGET_IDX];
   const zoomT={cx:tl[4], cy:tl[5], scale:full.scale*4};
-  if(t<TZOOM_END){ const e=ease((t-RINGS2_END)/2000);
+  if(t<TZOOM_END){ const e=ease((t-FLIP_END)/2000);
     return {cx:lerp(full.cx,zoomT.cx,e), cy:lerp(full.cy,zoomT.cy,e), scale:lerp(full.scale,zoomT.scale,e)}; }
   return zoomT;
 }
 function zfAt(t){
-  if(t<RINGS_END) return 1;
-  if(t<CZOOM_END) return lerp(1,4,ease((t-RINGS_END)/2500));
+  if(t<IDENT_START) return 1;
+  if(t<CZOOM_END) return lerp(1,4,ease((t-IDENT_START)/2500));
   if(t<CHOLD_END) return 4;
   if(t<PULL_END) return lerp(4,1,ease((t-CHOLD_END)/2500));
-  if(t<RINGS2_END) return 1;
-  if(t<TZOOM_END) return lerp(1,4,ease((t-RINGS2_END)/2000));
+  if(t<FLIP_END) return 1;
+  if(t<TZOOM_END) return lerp(1,4,ease((t-FLIP_END)/2000));
   return 4;
 }
 /* a light's grid position at time t */
@@ -234,17 +237,6 @@ function endScrub(){ if(scrubbing){ scrubbing=false; T0=performance.now()-scrubT
 cv.addEventListener("pointerup",endScrub);
 cv.addEventListener("pointercancel",endScrub);
 const PIN_COLORS=["rgb(255,59,48)","rgb(50,205,50)","rgb(60,120,255)"];
-/* red concentric circles closing in on a light, from outside the window
-   all the way to the point: six rings, twice thick, on an 800ms cycle */
-function drawConcentric(sx,sy,t0,t){
-  const R0=Math.hypot(W,H)/2+60;
-  for(let k=0;k<6;k++){
-    const ph=((t-t0)/800 + k/6)%1;
-    ctx.beginPath(); ctx.arc(sx,sy,R0*Math.pow(1-ph,1.6)+2,0,6.29);
-    ctx.strokeStyle="rgba(255,59,48,"+(Math.sin(Math.PI*Math.min(1,ph*1.08))*0.85).toFixed(3)+")";
-    ctx.lineWidth=5; ctx.stroke();
-  }
-}
 function frame(now){
   if(T0===null) T0=now;
   const t= scrubbing ? scrubT : (now-T0)%CYCLE;
@@ -271,7 +263,7 @@ function frame(now){
     ctx.lineTo(SX(POS[e[1]]),SY(POS[e[1]])); ctx.stroke();
   }
   /* the pin lights' growth, for the Part 2 opening */
-  const zoomE2= t<RINGS2_END ? 0 : t>=TZOOM_END ? 1 : ease((t-RINGS2_END)/2000);
+  const zoomE2= t<FLIP_END ? 0 : t>=TZOOM_END ? 1 : ease((t-FLIP_END)/2000);
   const pinF=[0,1,2].map(k=>{
     if(t<PULL_END+k*900) return 0;
     return Math.min(1,(t-(PULL_END+k*900))/250)*(1-zoomE2);
@@ -287,18 +279,30 @@ function frame(now){
     let r=g, gg=g, b=g;
     const bright=lerp(0.5,1,settledF)*appear;
     r=Math.round(r*bright); gg=Math.round(gg*bright); b=Math.round(b*bright);
-    const rt=STREAM_END+(20-RING[i])*170, dt=t-rt;
-    if(Math.abs(dt)<720){ const bump=Math.exp(-((dt/240)*(dt/240)))*0.9;
-      r=Math.round(lerp(r,150,bump)); gg=Math.round(lerp(gg,220,bump)); b=Math.round(lerp(b,255,bump)); }
+    /* rainbow identification waves: the other lights flare in bright
+       coloured rings that close in from the edge on the light being
+       identified, each ring band in the next rainbow colour */
+    if(t>=IDENT_START && t<WAVE1_END && i!==CENTER_IDX){
+      const front=MAXDC*(1-(t-IDENT_START)/2000), x=(DC[i]-front)/2.2;
+      const inten=Math.exp(-x*x*1.5);
+      if(inten>0.02){ const c=PALETTE[Math.floor(DC[i]/2.5)%6];
+        r=Math.round(lerp(r,c[0],inten)); gg=Math.round(lerp(gg,c[1],inten)); b=Math.round(lerp(b,c[2],inten)); }
+    }
+    if(t>=FLIP_END && t<FLIP_END+2000 && i!==TARGET_IDX){
+      const front=MAXDT*(1-(t-FLIP_END)/2000), x=(DT[i]-front)/2.2;
+      const inten=Math.exp(-x*x*1.5);
+      if(inten>0.02){ const c=PALETTE[Math.floor(DT[i]/2.5)%6];
+        r=Math.round(lerp(r,c[0],inten)); gg=Math.round(lerp(gg,c[1],inten)); b=Math.round(lerp(b,c[2],inten)); }
+    }
     if(i===CENTER_IDX){
-      const cf= t<CENTER_FLASH ? 0 : t<PULL_END ? 1 : 0;
+      const cf= t<WAVE1_END ? 0 : t<PULL_END ? Math.min(1,(t-WAVE1_END)/250) : 0;
       r=Math.round(lerp(r,255,cf)); gg=Math.round(lerp(gg,59,cf)); b=Math.round(lerp(b,48,cf));
-      if(cf>0 && t<CZOOM_END+6000 && t>RINGS_END){
+      if(cf>0 && t<PULL_END){
         ctx.beginPath(); ctx.arc(sx,sy,(6+2*Math.sin(now/280))*ZF,0,6.29);
         ctx.strokeStyle="rgba(255,59,48,"+(0.55*cf).toFixed(3)+")"; ctx.lineWidth=1.5; ctx.stroke();
       }
     }
-    const goldF= t<FLIP_END ? 0 : Math.min(1,(t-FLIP_END)/300);
+    const goldF= t<FLIP_END+2000 ? 0 : Math.min(1,(t-(FLIP_END+2000))/300);
     if(i===TARGET_IDX && goldF>0){
       r=Math.round(lerp(r,255,goldF)); gg=Math.round(lerp(gg,190,goldF)); b=Math.round(lerp(b,60,goldF));
     }
@@ -321,16 +325,6 @@ function frame(now){
     ctx.beginPath(); ctx.arc(sx,sy,radius,0,6.29);
     ctx.fillStyle="rgb("+r+","+gg+","+b+")"; ctx.fill();
   }
-  /* red circles closing in on the centre light as it is identified */
-  if(t>=RINGS_END && t<RINGS_END+3000 && VIS[CENTER_IDX]){
-    const p=POS[CENTER_IDX];
-    drawConcentric(SX(p), SY(p), RINGS_END, t);
-  }
-  /* red circles closing in on light 2026 */
-  if(t>=FLIP_END && t<RINGS2_END && VIS[TARGET_IDX]){
-    const p=POS[TARGET_IDX];
-    drawConcentric(SX(p), SY(p), FLIP_END, t);
-  }
   /* stream labels: the light's ID, its base just northeast of the point */
   ctx.font="10px ui-monospace,Menlo,monospace";
   ctx.textAlign="left"; ctx.textBaseline="alphabetic";
@@ -342,7 +336,7 @@ function frame(now){
     ctx.fillText(LIGHTS[i][0], SX(POS[i])+4, SY(POS[i])-5);
   }
   /* the centre light's ID, large, while it holds */
-  if(t>=CENTER_FLASH && t<PULL_END){
+  if(t>=WAVE1_END && t<PULL_END){
     const p=POS[CENTER_IDX];
     ctx.font=Math.round(10*ZF)+"px ui-monospace,Menlo,monospace";
     ctx.textAlign="left"; ctx.textBaseline="alphabetic";
@@ -350,7 +344,7 @@ function frame(now){
     ctx.fillText("1594", SX(p)+4*ZF, SY(p)-5*ZF);
   }
   /* light 2026 and its airfield coordinates, under the zoom */
-  if(t>=RINGS2_END){
+  if(t>=FLIP_END){
     const p=POS[TARGET_IDX];
     ctx.textBaseline="middle";
     ctx.font=Math.round(11*ZF)+"px ui-monospace,Menlo,monospace";
