@@ -43,7 +43,7 @@ const DAG_EDGES=[]; { const depth=new Map([[SHOVEL,0]]), queue=[SHOVEL];
   while(queue.length){ const p=queue.shift();
     for(const q of p.parentPts){ DAG_EDGES.push({p,q,d:depth.get(p)});
       if(!depth.has(q)){ depth.set(q,depth.get(p)+1); queue.push(q); } } }
-  DAG_EDGES.sort((a,b)=>b.d-a.d); }
+  DAG_EDGES.sort((a,b)=>(Math.hypot(b.p.x-SHOVEL.x,b.p.y-SHOVEL.y)-Math.hypot(a.p.x-SHOVEL.x,a.p.y-SHOVEL.y))); }
 function camTarget(k,W,H){
   const pts=POINTS.slice(0,k);
   let cx=0, cy=0;
@@ -120,7 +120,7 @@ function frame(now){
     }
     /* the SHOVEL dependency DAG in green: base web at 5x width once zoomed,
        and during the pause its edges light up one at a time in light green,
-       100ms each, farthest from SHOVEL first, looping */
+       100ms each, ordered by distance so the light sweeps steadily inward to SHOVEL, looping */
     if(t>=SHOVEL_T){
       const ga=(Math.min(1,(t-SHOVEL_T)/600)*0.45).toFixed(3);
       ctx.strokeStyle="rgba(46,230,107,"+ga+")"; ctx.lineWidth=2*ZF;
