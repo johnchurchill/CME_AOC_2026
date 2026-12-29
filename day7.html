@@ -6,7 +6,7 @@
 <title>Day 7</title>
 <style>
   html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
-  canvas{display:block;width:100vw;height:100vh}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
 </style>
 </head>
 <body>
@@ -45,14 +45,19 @@ const DAG_EDGES=[]; { const depth=new Map([[SHOVEL,0]]), queue=[SHOVEL];
       if(!depth.has(q)){ depth.set(q,depth.get(p)+1); queue.push(q); } } }
   DAG_EDGES.sort((a,b)=>(Math.hypot(b.p.x-SHOVEL.x,b.p.y-SHOVEL.y)-Math.hypot(a.p.x-SHOVEL.x,a.p.y-SHOVEL.y))); }
 function camTarget(k,W,H){
+  /* bounding box framing: all plotted points sit inside the viewport with
+     at least a 10% margin on every side, and the frame only moves when a
+     new point extends the bounding box */
   const pts=POINTS.slice(0,k);
-  let cx=0, cy=0;
-  for(const p of pts){ cx+=p.x; cy+=p.y; }
-  cx/=pts.length; cy/=pts.length;
-  let md=0;
-  for(const p of pts) md=Math.max(md, Math.abs(p.x-cx), Math.abs(p.y-cy));
-  const scale= md>0 ? Math.min((0.40*W)/md, (0.40*H)/md) : Math.min(W,H)/600;
-  return {cx,cy,scale};
+  let minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+  for(const p of pts){ if(p.x<minx)minx=p.x; if(p.x>maxx)maxx=p.x;
+                       if(p.y<miny)miny=p.y; if(p.y>maxy)maxy=p.y; }
+  const bw=maxx-minx, bh=maxy-miny;
+  let scale=Infinity;
+  if(bw>0) scale=Math.min(scale,(0.8*W)/bw);
+  if(bh>0) scale=Math.min(scale,(0.8*H)/bh);
+  if(!isFinite(scale)) scale=Math.min(W,H)/600;
+  return {cx:(minx+maxx)/2, cy:(miny+maxy)/2, scale};
 }
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
@@ -118,9 +123,19 @@ function zfAt(t){
   return 2.5;
 }
 let T0=null;
+let scrubbing=false, scrubT=0;
+function barHit(mx,my){ return my>=H-46 && my<=H-4 && mx>=14 && mx<=W-14; }
+function seekTo(mx){ const f=Math.min(1,Math.max(0,(mx-24)/(W-48))); scrubT=f*CYCLE; }
+cv.addEventListener("pointerdown",e=>{ if(barHit(e.clientX,e.clientY)){
+  scrubbing=true; seekTo(e.clientX);
+  if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId); } });
+cv.addEventListener("pointermove",e=>{ if(scrubbing) seekTo(e.clientX); });
+function endScrub(){ if(scrubbing){ scrubbing=false; T0=performance.now()-scrubT; } }
+cv.addEventListener("pointerup",endScrub);
+cv.addEventListener("pointercancel",endScrub);
 function frame(now){
   if(T0===null) T0=now;
-  const t=(now-T0)%CYCLE;
+  const t= scrubbing ? scrubT : (now-T0)%CYCLE;
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
   const cam=cameraAt(t);
@@ -216,6 +231,13 @@ function frame(now){
     }
     ctx.restore();
   }
+  /* video style scrubber in the bottom margin: drag to move through time,
+     release and the animation plays on from there */
+  const bx0=24, bxw=W-48, by=H-22, frac=t/CYCLE;
+  ctx.fillStyle="rgba(255,255,255,0.22)"; ctx.fillRect(bx0,by-2,bxw,4);
+  ctx.fillStyle="rgba(255,255,255,0.85)"; ctx.fillRect(bx0,by-2,bxw*frac,4);
+  ctx.beginPath(); ctx.arc(bx0+bxw*frac,by,scrubbing?10:8,0,6.29);
+  ctx.fillStyle="#ffffff"; ctx.fill();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
