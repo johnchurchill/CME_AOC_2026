@@ -21,21 +21,24 @@ function resolveOrder(){
     progress=false;
     for(const ins of INSTR){
       if(known.has(ins.name)) continue;
-      let p=null;
+      let p=null, parents=[];
       if(ins.kind==="at") p=[ins.x,ins.y];
       else if(ins.kind==="from"&&known.has(ins.ref)){
-        const q=known.get(ins.ref); p=[q[0]+ins.dx, q[1]+ins.dy];
+        const q=known.get(ins.ref); p=[q[0]+ins.dx, q[1]+ins.dy]; parents=[ins.ref];
       }
       else if(ins.kind==="between"&&known.has(ins.a)&&known.has(ins.b)){
         const u=known.get(ins.a), v=known.get(ins.b);
-        p=[(u[0]+v[0])/2,(u[1]+v[1])/2];
+        p=[(u[0]+v[0])/2,(u[1]+v[1])/2]; parents=[ins.a, ins.b];
       }
-      if(p){ known.set(ins.name,p); order.push({name:ins.name,x:p[0],y:p[1]}); progress=true; }
+      if(p){ const pt={name:ins.name,x:p[0],y:p[1],parents};
+        known.set(ins.name,pt); order.push(pt); progress=true; }
     }
   }
+  for(const pt of order) pt.parentPts=pt.parents.map(n=>known.get(n));
   return order;
 }
 const POINTS=resolveOrder();
+const SHOVEL=POINTS[POINTS.length-1];
 function camTarget(k,W,H){
   const pts=POINTS.slice(0,k);
   let cx=0, cy=0;
@@ -56,11 +59,13 @@ function fit(){
 window.addEventListener("resize",fit); fit();
 const STEP_MS=Math.max(40, Math.round(30000/POINTS.length));
 const GLIDE_MS=320;
-const HOLD_END=STEP_MS*POINTS.length+4000;
+const SHOVEL_T=(POINTS.length-1)*STEP_MS;
+const ZOOM_END=SHOVEL_T+3000;
+const HOLD_END=ZOOM_END+3500;
 const CYCLE=HOLD_END+1500;
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
-function cameraAt(t){
+function baseCamera(t){
   let k=0;
   while(k<POINTS.length && t>=k*STEP_MS) k++;
   if(k===0) return null;
@@ -71,6 +76,16 @@ function cameraAt(t){
   const prev=camTarget(k-1,W,H), e=ease((t-glideStart)/GLIDE_MS);
   return { cx:lerp(prev.cx,target.cx,e), cy:lerp(prev.cy,target.cy,e),
            scale:lerp(prev.scale,target.scale,e) };
+}
+function cameraAt(t){
+  const base=baseCamera(t);
+  if(!base || t<SHOVEL_T) return base;
+  const full=camTarget(POINTS.length,W,H);
+  const zoom={cx:SHOVEL.x, cy:SHOVEL.y, scale:full.scale*5};
+  if(t>=ZOOM_END) return zoom;
+  const e=ease((t-SHOVEL_T)/3000);
+  return { cx:lerp(base.cx,zoom.cx,e), cy:lerp(base.cy,zoom.cy,e),
+           scale:lerp(base.scale,zoom.scale,e) };
 }
 function frame(now){
   const t=now%CYCLE;
@@ -83,18 +98,39 @@ function frame(now){
     ctx.save(); ctx.globalAlpha=alpha;
     let k=0;
     while(k<POINTS.length && t>=k*STEP_MS) k++;
+    const SX=p=>W/2+(p.x-cam.cx)*cam.scale;
+    const SY=p=>H/2-(p.y-cam.cy)*cam.scale;
+    /* relation lines: 2px light blue, fade to nothing over 5 seconds */
+    ctx.lineWidth=2;
+    for(let i=0;i<k;i++){
+      const p=POINTS[i], age=t-i*STEP_MS;
+      if(age>=5000 || !p.parentPts.length) continue;
+      ctx.strokeStyle="rgba(142,207,255,"+(1-age/5000).toFixed(3)+")";
+      for(const q of p.parentPts){
+        ctx.beginPath(); ctx.moveTo(SX(p),SY(p)); ctx.lineTo(SX(q),SY(q)); ctx.stroke();
+      }
+    }
+    /* points: 3px, white at birth, fading to light gray over 5 seconds */
+    for(let i=0;i<k;i++){
+      const p=POINTS[i], age=t-i*STEP_MS;
+      const sx=SX(p), sy=SY(p), shovel=p.name==="SHOVEL";
+      ctx.beginPath(); ctx.arc(sx,sy,3,0,6.29);
+      if(shovel) ctx.fillStyle="#ff3b30";
+      else { const g=Math.round(lerp(255,176,Math.min(1,age/5000)));
+             ctx.fillStyle="rgb("+g+","+g+","+g+")"; }
+      ctx.fill();
+      if(shovel){ ctx.beginPath(); ctx.arc(sx,sy,6+2*Math.sin(now/280),0,6.29);
+        ctx.strokeStyle="rgba(255,59,48,0.55)"; ctx.lineWidth=1.5; ctx.stroke(); }
+    }
+    /* labels: shown at birth, fade to fully transparent over 1 second.
+       The SHOVEL label never fades. */
     ctx.font="11px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
     for(let i=0;i<k;i++){
-      const p=POINTS[i];
-      const sx=W/2+(p.x-cam.cx)*cam.scale;
-      const sy=H/2-(p.y-cam.cy)*cam.scale;
-      const shovel=p.name==="SHOVEL";
-      ctx.beginPath(); ctx.arc(sx,sy,2,0,6.29);
-      ctx.fillStyle=shovel?"#ff3b30":"#ffffff"; ctx.fill();
-      if(shovel){ ctx.beginPath(); ctx.arc(sx,sy,5+2*Math.sin(now/280),0,6.29);
-        ctx.strokeStyle="rgba(255,59,48,0.55)"; ctx.lineWidth=1.5; ctx.stroke(); }
-      ctx.fillStyle=shovel?"#ff3b30":"rgba(255,255,255,0.85)";
-      ctx.fillText(p.name, sx+6, sy-1);
+      const p=POINTS[i], age=t-i*STEP_MS, shovel=p.name==="SHOVEL";
+      if(!shovel && age>=1000) continue;
+      const la=shovel?1:1-age/1000;
+      ctx.fillStyle=shovel?"rgba(255,59,48,1)":"rgba(255,255,255,"+la.toFixed(3)+")";
+      ctx.fillText(p.name, SX(p)+8, SY(p)-1);
     }
     ctx.restore();
   }
