@@ -3,100 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>THE UNFATHOMABLE WORKSHOP — Advent of Code 2026 · Day 12 · A Demonstration</title>
-<meta name="description" content="A cinematic demonstration of Advent of Code 2026 Day 12: dive through a recursive workshop, watch a depth-first search backtrack, then learn how to price the doors instead of building the map.">
+<title>Day 12</title>
 <style>
-  :root{ --bg:#070a14; --panel:#0d1424; --panel2:#111c33; --line:#24345a;
-    --ink:#e9eefb; --dim:#96a7cf; --accent:#ffb454; --teal:#39c2ff;
-    --green:#3ddc97; --violet:#b49aff; --coral:#ff8f6b; }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
-    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif}
-  body{min-height:100vh;background:
-    radial-gradient(1100px 620px at 75% -10%, #2a1c46 0%, transparent 60%),
-    radial-gradient(900px 520px at 8% 110%, #0d2b45 0%, transparent 55%), var(--bg)}
-  header{max-width:1180px;margin:0 auto;padding:22px 18px 2px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
-  h1{font-size:27px;margin:0;letter-spacing:.1em}
-  h1 .thin{color:var(--accent)}
-  .badge{border:1px solid var(--line);background:var(--panel);color:var(--accent);
-    padding:3px 10px;border-radius:999px;font-size:12px;letter-spacing:.08em}
-  .sub{color:var(--dim);font-size:14px;width:100%}
-  main{max-width:1180px;margin:0 auto;padding:10px 18px 26px;display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px}
-  @media (max-width:920px){main{grid-template-columns:1fr}}
-  .stage{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px}
-  canvas#cv{display:block;width:100%;height:auto;border-radius:10px;background:#05080f}
-  .transport{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
-  .transport button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);
-    border-radius:9px;padding:8px 13px;cursor:pointer;font-size:14px}
-  .transport button:hover{border-color:var(--accent)}
-  .transport button.on{border-color:var(--accent);color:var(--accent)}
-  .pbar{flex:1;min-width:120px;height:8px;background:#0a1220;border:1px solid var(--line);border-radius:99px;overflow:hidden}
-  .pbar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--teal));width:0%}
-  .scenes{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-  .scenes button{border:1px solid var(--line);background:transparent;color:var(--dim);
-    border-radius:999px;padding:5px 11px;cursor:pointer;font-size:12.5px}
-  .scenes button.on{color:var(--accent);border-color:var(--accent)}
-  .side{display:flex;flex-direction:column;gap:12px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-  .card h3{margin:0 0 6px;font-size:12px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
-  .card h2{margin:0 0 8px;font-size:20px;line-height:1.25}
-  .card p{margin:7px 0;font-size:14px;line-height:1.55;color:#c9d6f2}
-  .card p b{color:#fff}
-  .nums{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.75}
-  .nums .k{color:var(--dim)}
-  .nums .v{color:var(--accent);font-weight:700}
-  .nums .g{color:var(--green);font-weight:700}
-  table.climb{width:100%;border-collapse:collapse;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
-  table.climb td,table.climb th{padding:3px 4px;text-align:right;border-bottom:1px solid #1a2947}
-  table.climb th{color:var(--dim);font-weight:400}
-  table.climb tr.hot td{color:var(--accent);font-weight:700}
-  footer{max-width:1180px;margin:0 auto;padding:0 18px 34px;color:var(--dim);font-size:13px;line-height:1.6}
-  footer b{color:var(--ink)}
+  html,body{margin:0;padding:0;background:#04060c;height:100%;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
 </style>
 </head>
 <body>
-<header>
-  <h1>THE UNFATHOMABLE <span class="thin">WORKSHOP</span></h1>
-  <span class="badge">ADVENT OF CODE 2026 · DAY 12 · THE FINALE</span>
-  <span class="badge">A DEMONSTRATION, NOT A GAME</span>
-  <span class="sub">Dive into a workshop that contains itself, watch a search get lost inside it, then learn the trick that solves it without ever building it. Everything is computed live in your browser, on the puzzle's own published example.</span>
-</header>
-
-<main>
-  <div>
-    <div class="stage">
-      <canvas id="cv" width="780" height="600"></canvas>
-      <div class="transport">
-        <button id="playBtn">⏸ Pause</button>
-        <button id="prevBtn">⏮ Scene</button>
-        <button id="nextBtn">Scene ⏭</button>
-        <div class="pbar"><div id="pfill"></div></div>
-        <button id="speedBtn">Speed 1×</button>
-      </div>
-      <div class="scenes" id="sceneBtns"></div>
-    </div>
-  </div>
-  <div class="side">
-    <div class="card">
-      <h3 id="actLabel">Act 1 of 8</h3>
-      <h2 id="sceneTitle">—</h2>
-      <div id="sceneText"></div>
-    </div>
-    <div class="card">
-      <h3>Live numbers</h3>
-      <div class="nums" id="liveNums"></div>
-    </div>
-    <div class="card" id="climbCard">
-      <h3>The climb · room T, West door to East door</h3>
-      <table class="climb"><tr><th>Level</th><th>Map width</th><th>Shortest crossing</th></tr><tbody id="climbBody"></tbody></table>
-    </div>
-  </div>
-</main>
-
-<footer>
-  <b>How to read this:</b> the four room types (T, t, 9, 2), their layouts and floor plans, the eight expansions and the final answer of <b>19,472,200</b> are the official Advent of Code 2026 Day 12 example, exactly as published. The depth-first search in Act 2 is a real search, run on the real 125×125 map this page builds, backtracks included. The solver in Acts 3 to 6 is the real algorithm: breadth-first search inside floor plans, Dijkstra over doorway states inside layouts, repeated nine times.
-  <br><b>The CME echo:</b> a composite room is a venue made of venues. Quote it as a black box with four gateways and a small table of crossing costs, and a market too big to map becomes a market you can price. Same trick, different workshop.
-</footer>
+<canvas id="cv"></canvas>
 
 <script id="core">
 "use strict";
@@ -110,60 +24,6 @@ const ROOMS={
 const SIDES=["N","E","S","W"], DV={N:[0,-1],E:[1,0],S:[0,1],W:[-1,0]}, OPP={N:"S",S:"N",E:"W",W:"E"};
 const MID=2, SZ=5;
 const doorPos=s=>({N:[MID,0],E:[SZ-1,MID],S:[MID,SZ-1],W:[0,MID]})[s];
-
-/* ---- level 0: BFS inside a floor plan, door to door ---- */
-function bfsPlan(plan,from){
-  const [sx,sy]=doorPos(from), dist=new Map([[sx+","+sy,0]]), q=[[sx,sy]], order=[[sx,sy,0]];
-  while(q.length){ const [x,y]=q.shift(), d=dist.get(x+","+y);
-    for(const s of SIDES){ const nx=x+DV[s][0], ny=y+DV[s][1];
-      if(nx<0||ny<0||nx>=SZ||ny>=SZ||plan[ny][nx]==='#'||dist.has(nx+","+ny)) continue;
-      dist.set(nx+","+ny,d+1); q.push([nx,ny]); order.push([nx,ny,d+1]); } }
-  return {dist,order};
-}
-function planSteps(plan){
-  const T={};
-  for(const a of SIDES){ const {dist}=bfsPlan(plan,a); T[a]={};
-    for(const b of SIDES){ if(b===a) continue; const [x,y]=doorPos(b);
-      if(dist.has(x+","+y)) T[a][b]=dist.get(x+","+y); } }
-  return T;
-}
-/* ---- one level up: Dijkstra over (cell, side) states in a layout ---- */
-function layoutSteps(layout, inner, traceFor){
-  const n=layout.length, res={};
-  const doorCell=(side)=> side==="W" ? [MID,0] : side==="E" ? [MID,n-1] : side==="N" ? [0,MID] : [n-1,MID];
-  for(const a of SIDES){
-    const [sr,sc]=doorCell(a), skey=(r,c,s)=>r+","+c+","+s;
-    const dist=new Map([[skey(sr,sc,a),0]]), prev=new Map(), settled=[];
-    const pq=[[0,skey(sr,sc,a)]];
-    while(pq.length){
-      let bi=0; for(let i=1;i<pq.length;i++) if(pq[i][0]<pq[bi][0]) bi=i;
-      const [d,k]=pq.splice(bi,1)[0];
-      if(d>dist.get(k)) continue;
-      const [r,c,s]=k.split(","), R=+r, C=+c;
-      settled.push({r:R,c:C,s,d});
-      const type=layout[R][C], tbl=inner[type];
-      if(tbl[s]) for(const s2 in tbl[s]){ const nk=skey(R,C,s2), nd=d+tbl[s][s2];
-        if(!dist.has(nk)||nd<dist.get(nk)){ dist.set(nk,nd); prev.set(nk,{from:k,how:"cross",cost:tbl[s][s2]}); pq.push([nd,nk]); } }
-      const nr=R+DV[s][1], nc=C+DV[s][0];
-      if(nr>=0&&nc>=0&&nr<n&&nc<n){ const nk=skey(nr,nc,OPP[s]), nd=d+1;
-        if(!dist.has(nk)||nd<dist.get(nk)){ dist.set(nk,nd); prev.set(nk,{from:k,how:"step",cost:1}); pq.push([nd,nk]); } }
-    }
-    res[a]={};
-    for(const b of SIDES){ if(b===a) continue; const [tr,tc]=doorCell(b), tk=skey(tr,tc,b);
-      if(dist.has(tk)) res[a][b]=dist.get(tk); }
-    if(traceFor===a){
-      const [tr,tc]=doorCell("E"), tk=skey(tr,tc,"E"), path=[];
-      if(a==="W"&&dist.has(tk)){ let k=tk;
-        while(prev.has(k)){ const p=prev.get(k); const [r,c,s]=k.split(",");
-          path.push({r:+r,c:+c,s,how:p.how,cost:p.cost}); k=p.from; }
-        const [r0,c0,s0]=k.split(","); path.push({r:+r0,c:+c0,s:s0,how:"start",cost:0});
-        path.reverse(); }
-      res._trace={settled,path,total:dist.get(tk)};
-    }
-  }
-  return res;
-}
-/* ---- brute force: actually build a map and BFS it ---- */
 function buildMap(expansions){
   let grid=ROOMS.T.layout.map(r=>[...r]);
   for(let e=0;e<expansions;e++){
@@ -196,50 +56,20 @@ function brute(expansions){
   path.reverse();
   return {answer:endKey?dist.get(endKey):null, size:W, map, path};
 }
-/* ---- depth-first search with backtracking, event log for playback ---- */
-function dfsEvents(map){
-  const H=map.length, W=map[0].length;
-  const seen=new Set(["0,62"]), stack=[[0,62]], events=[["push",0,62]];
-  const order=["S","E","N","W"];
-  while(stack.length){
-    const [x,y]=stack[stack.length-1];
-    if(x===W-1) break;
-    let advanced=false;
-    for(const s of order){ const nx=x+DV[s][0], ny=y+DV[s][1];
-      if(nx<0||ny<0||nx>=W||ny>=H||map[ny][nx]==='#'||seen.has(nx+","+ny)) continue;
-      seen.add(nx+","+ny); stack.push([nx,ny]); events.push(["push",nx,ny]); advanced=true; break; }
-    if(!advanced){ stack.pop(); events.push(["pop",x,y]); }
-  }
-  return {events, pathLen:stack.length-1, explored:seen.size};
-}
-/* ---- run the whole computation once ---- */
-function computeAll(){
-  const levels=[];
-  let tables={}; for(const name in ROOMS) tables[name]=planSteps(ROOMS[name].plan);
-  levels.push(tables);
-  let trace=null;
-  for(let L=1;L<=9;L++){
-    const nt={};
-    for(const name in ROOMS){ nt[name]=layoutSteps(ROOMS[name].layout, tables, (L===1&&name==="T")?"W":null); }
-    if(L===1) trace=nt.T._trace;
-    tables=nt; levels.push(tables);
-  }
-  const b0=brute(0), b1=brute(1);
-  return {levels, trace, brute0:b0, brute1:b1,
-    dfs:dfsEvents(b1.map), floodT:bfsPlan(ROOMS.T.plan,"W")};
-}
 </script>
 
 <script>
 "use strict";
-/* ================= Demonstration stage ================= */
-const $=id=>document.getElementById(id);
-const cv=$("cv"), ctx=cv.getContext("2d");
-const DATA=computeAll();
-const TYPECOLOR={T:"#ffb454", t:"#39c2ff", "9":"#b49aff", "2":"#ff8f6b"};
-const fmt=n=>n==null?"∞":n.toLocaleString("en-US");
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+let VW=0, VH=0, MX=0, MY=0, MS=0;
+function fit(){
+  VW=cv.width=window.innerWidth; VH=cv.height=window.innerHeight;
+  MS=Math.min(VW,VH)*0.94; MX=(VW-MS)/2; MY=(VH-MS)/2;
+}
+window.addEventListener("resize",fit); fit();
 
-/* ---- pre-rendered maze images for the zoom ---- */
+/* ---- maps and pre-rendered images ---- */
+const B1=brute(1), B2=brute(2);
 function makeMapImage(map,cellPx){
   const n=map.length, c=document.createElement("canvas");
   c.width=c.height=n*cellPx; const g=c.getContext("2d");
@@ -250,387 +80,99 @@ function makeMapImage(map,cellPx){
   }
   return c;
 }
-const MAP0=DATA.brute0.map, MAP1=DATA.brute1.map, MAP2=buildMap(2);
-const IMG25=makeMapImage(MAP0,40), IMG125=makeMapImage(MAP1,24), IMG625=makeMapImage(MAP2,6);
-const MX=112, MY=8, MS=556; // stage square for maps
-function drawView(img,mapSize,vx,vy,vw){
-  const px=img.width/mapSize;
-  ctx.fillStyle="#05080f"; ctx.fillRect(MX,MY,MS,MS);
-  ctx.drawImage(img, vx*px, vy*px, vw*px, vw*px, MX,MY,MS,MS);
-  ctx.strokeStyle="rgba(255,180,84,0.45)"; ctx.lineWidth=1.5; ctx.strokeRect(MX,MY,MS,MS);
-}
-function caption(txt,color){
-  ctx.fillStyle=color||"#e9eefb"; ctx.font="bold 17px sans-serif";
-  ctx.textAlign="center"; ctx.textBaseline="middle";
-  ctx.fillText(txt, cv.width/2, MY+MS+22);
-}
+const IMG25=makeMapImage(brute(0).map,40), IMG125=makeMapImage(B1.map,24), IMG625=makeMapImage(B2.map,6);
+
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
 function lerpView(a,b,e){ return [lerp(a[0],b[0],e), lerp(a[1],b[1],e), lerp(a[2],b[2],e)]; }
-
-/* ================= scenes ================= */
-let scene=0, playing=true, speed=1, sceneStart=performance.now();
-const DUR=[24000,24000,17000,13000,19000,21000,17000,14000];
-const DFS=DATA.dfs;
-const SCENES=[
- { title:"Into the workshop",
-   text:`<p>This is room <b>T</b>, deployed once: a maze 25 tiles wide. Every tile of it is a room.</p>
-   <p>Now we dive. Pick the room in the middle, and it opens into a maze of its own. Then again. Then again, down to one ordinary room with four doors.</p>
-   <p>The real workshop does this <b>eight times</b>.</p>`,
-   nums:()=>`<span class="k">You are diving through</span> <span class="v">T → t → t → one floor plan</span><br><span class="k">Widths on the way down</span> <span class="v">25 · 125 · 625 · 5</span><br><span class="k">Full workshop width</span> <span class="v">9,765,625 tiles</span>` },
- { title:"The obvious way to search",
-   text:`<p>Back up to the 125 wide maze, and try the obvious thing: a <b>depth-first search</b>. Walk forward, keep to the route, and when you get stuck, back up.</p>
-   <p>The thick red line is the live route. The faint red cells are dead ends it explored and abandoned, <b>${DFS.explored-223} of them</b>.</p>
-   <p>It works here. It cannot work on the real workshop, because the map alone would take 95 terabytes just to store.</p>`,
-   nums:()=>`<span class="k">Route found</span> <span class="v">${DFS.pathLen} steps</span><br><span class="k">Cells explored</span> <span class="v">${DFS.explored}</span><br><span class="k">Dead end cells abandoned</span> <span class="v">${DFS.explored-223}</span><br><span class="k">Full size map storage</span> <span class="v">≈ 95 TB</span>` },
- { title:"One room, four doors",
-   text:`<p>So do not build the map. Start at the bottom, with a single ordinary room. Every floor plan has exactly <b>four doorways</b>, one in the middle of each side.</p>
-   <p>Summarise a room by a tiny table: the shortest walk from <b>each door to each other door</b>. Here is the flood fill that computes it for room <b>T</b>.</p>
-   <p>Room <b>9</b> is a sealed box. Rooms <b>t</b> and <b>2</b> only turn corners.</p>`,
-   nums:()=>`<span class="k">Room T, West door to East door</span> <span class="v">${DATA.levels[0].T.W.E} steps</span><br><span class="k">Room 9, any door to any door</span> <span class="v">sealed, no route</span><br><span class="k">Numbers per room</span> <span class="v">at most 12</span>` },
- { title:"Doors seal themselves",
-   text:`<p>The bet: <b>pretend every composite room is also just a black box with four doors</b>, and keep only its table, at every scale.</p>
-   <p>Watch the tables as we climb. By level 1, even room T keeps only <b>two</b> live doors: West and East. North and South have sealed shut.</p>`,
-   nums:()=>`<span class="k">Room T at level 0</span> <span class="v">all 4 doors connected</span><br><span class="k">Room T at level 1 and up</span> <span class="v">only West ↔ East survives</span><br><span class="k">Room 9</span> <span class="v">sealed at every level</span>` },
- { title:"A room made of rooms",
-   text:`<p>How do you get a big room's table from the small rooms inside it? Run <b>Dijkstra</b> on states that are <b>(room, door)</b> pairs.</p>
-   <p>Two kinds of move. <b>Cross</b> the sub-room you are in, at the cost its table gives. Or <b>step</b> through the doorway into the neighbouring sub-room, cost 1.</p>
-   <p>The highlighted route wins: <b>West to East in ${DATA.levels[1].T.W.E} steps</b>, without ever drawing the 25×25 map underneath.</p>`,
-   nums:()=>`<span class="k">States in the search</span> <span class="v">25 rooms × 4 doors = 100</span><br><span class="k">Result, T level 1, W→E</span> <span class="g">${DATA.levels[1].T.W.E} steps</span>` },
- { title:"The climb",
-   text:`<p>Now just repeat. Each level, every room type gets a fresh table from the level below. The map underneath multiplies by five each time. The work does not.</p>
-   <p>Nine rounds, and the top table holds the answer for the whole impossible workshop: <b>${fmt(DATA.levels[9].T.W.E)} steps</b>, the published answer for this example, reproduced live.</p>`,
-   nums:()=>`<span class="k">Rounds of table building</span> <span class="v">9</span><br><span class="k">Final width</span> <span class="v">9,765,625</span><br><span class="k">Shortest crossing</span> <span class="g">${fmt(DATA.levels[9].T.W.E)} steps</span>` },
- { title:"Proof, not faith",
-   text:`<p>For the two smallest workshops, this page <b>actually builds the map</b> and runs a plain breadth-first search across every tile.</p>
-   <p>At 25×25, brute force says <b>${DATA.brute0.answer}</b> and the tables say <b>${DATA.levels[1].T.W.E}</b>. At 125×125, brute force says <b>${DATA.brute1.answer}</b> and the tables say <b>${DATA.levels[2].T.W.E}</b>. The dot is walking the real 125 wide path.</p>`,
-   nums:()=>`<span class="k">25×25 · brute force</span> <span class="v">${DATA.brute0.answer}</span> <span class="k">vs tables</span> <span class="g">${DATA.levels[1].T.W.E} ✓</span><br><span class="k">125×125 · brute force</span> <span class="v">${DATA.brute1.answer}</span> <span class="k">vs tables</span> <span class="g">${DATA.levels[2].T.W.E} ✓</span>` },
- { title:"The real workshop",
-   text:`<p>The example is the small one. The real schematic uses <b>19×19 rooms</b> and the same eight expansions: <b>6,131,066,257,801 tiles wide</b>, about 3.76 × 10²⁵ tiles in total.</p>
-   <p>The table method does not care. Nine rounds, a few dozen room types, tables of at most twelve numbers each. <b>Never build the map. Price the doors.</b></p>`,
-   nums:()=>`<span class="k">Real finished width</span> <span class="v">6,131,066,257,801</span><br><span class="k">Brute force at 10⁹ tiles/sec</span> <span class="v">≈ 1.2 billion years</span><br><span class="k">Table method</span> <span class="g">9 rounds, milliseconds</span>` },
-];
-
-function buildSceneBtns(){
-  const box=$("sceneBtns"); box.innerHTML="";
-  SCENES.forEach((s,i)=>{ const b=document.createElement("button");
-    b.textContent=(i+1)+". "+s.title; b.onclick=()=>goScene(i); box.appendChild(b); });
+function drawView(img,mapSize,v){
+  const px=img.width/mapSize;
+  ctx.drawImage(img, v[0]*px, v[1]*px, v[2]*px, v[2]*px, MX,MY,MS,MS);
 }
-function goScene(i){
-  scene=Math.max(0,Math.min(SCENES.length-1,i)); sceneStart=performance.now();
-  $("actLabel").textContent="Act "+(scene+1)+" of "+SCENES.length;
-  $("sceneTitle").textContent=SCENES[scene].title;
-  $("sceneText").innerHTML=SCENES[scene].text;
-  $("liveNums").innerHTML=SCENES[scene].nums();
-  document.querySelectorAll("#sceneBtns button").forEach((b,j)=>b.classList.toggle("on",j===scene));
-  buildClimb();
-}
-function buildClimb(){
-  const tb=$("climbBody"); tb.innerHTML="";
-  const upto = scene>=5 ? 9 : scene>=4 ? 1 : 0;
-  for(let L=0;L<=9;L++){
-    const tr=document.createElement("tr");
-    if(L===upto) tr.className="hot";
-    tr.innerHTML=`<td>${L===0?"0 (floor)":L}</td><td>${fmt(Math.pow(5,L+1))}</td><td>${L<=upto?fmt(DATA.levels[L].T.W.E):"…"}</td>`;
-    tb.appendChild(tr);
+function drawPlanBig(plan){
+  const cell=MS/5;
+  for(let y=0;y<5;y++)for(let x=0;x<5;x++){
+    ctx.fillStyle=plan[y][x]==='#'?"#2c4470":(((x+y)%2)?"#131f38":"#182a4a");
+    ctx.fillRect(MX+x*cell,MY+y*cell,cell,cell);
   }
-}
-$("playBtn").onclick=()=>{ playing=!playing; $("playBtn").textContent=playing?"⏸ Pause":"▶ Play";
-  if(playing) sceneStart=performance.now()-elapsed(); };
-$("nextBtn").onclick=()=>goScene(scene+1);
-$("prevBtn").onclick=()=>goScene(scene-1);
-$("speedBtn").onclick=()=>{ speed=speed===1?2:1; $("speedBtn").textContent="Speed "+speed+"×";
-  sceneStart=performance.now()-elapsed(); };
-function elapsed(){ return (performance.now()-sceneStart)*speed; }
-
-/* ---------- drawing helpers ---------- */
-function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
-  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
-function drawPlan(plan,ox,oy,cell,flood){
-  for(let y=0;y<SZ;y++)for(let x=0;x<SZ;x++){
-    const wall=plan[y][x]==='#';
-    ctx.fillStyle=wall?"#2a3d63":"rgba(80,140,220,0.10)";
-    rr(ox+x*cell+1,oy+y*cell+1,cell-2,cell-2,5); ctx.fill();
-    if(wall){ ctx.strokeStyle="rgba(170,210,255,0.25)"; ctx.stroke(); }
-  }
-  if(flood){ const {dist,maxD}=flood;
-    dist.forEach((d,k)=>{ if(d>maxD) return; const [x,y]=k.split(",").map(Number);
-      const t=d/12; ctx.fillStyle=`rgba(57,194,255,${0.55-0.3*t})`;
-      rr(ox+x*cell+3,oy+y*cell+3,cell-6,cell-6,5); ctx.fill();
-      ctx.fillStyle="#dff2ff"; ctx.font="bold "+(cell*0.34)+"px ui-monospace,monospace";
-      ctx.textAlign="center"; ctx.textBaseline="middle";
-      ctx.fillText(d, ox+(x+0.5)*cell, oy+(y+0.5)*cell); });
-  }
-  ctx.font="bold "+(cell*0.3)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillStyle="#ffb454";
   for(const s of SIDES){ const [x,y]=doorPos(s);
-    ctx.fillStyle="#ffb454"; ctx.beginPath();
-    ctx.arc(ox+(x+0.5)*cell, oy+(y+0.5)*cell, cell*0.16,0,6.29); ctx.fill();
-    ctx.fillStyle="#0a0f1c"; ctx.fillText(s, ox+(x+0.5)*cell, oy+(y+0.5)*cell+1); }
+    ctx.beginPath(); ctx.arc(MX+(x+0.5)*cell, MY+(y+0.5)*cell, cell*0.15,0,6.29); ctx.fill(); }
 }
-function drawTable(name,tbl,ox,oy,cell,highlight){
-  ctx.font="bold "+(cell*0.42)+"px sans-serif"; ctx.textAlign="left"; ctx.textBaseline="middle";
-  ctx.fillStyle=TYPECOLOR[name]; ctx.fillText("Room "+name, ox, oy-14);
-  ctx.font=(cell*0.34)+"px ui-monospace,monospace";
-  ctx.fillStyle="#96a7cf";
-  SIDES.forEach((s,i)=>{ ctx.fillText(s, ox+(i+1)*cell+cell*0.3, oy+cell*0.3);
-    ctx.fillText(s, ox+cell*0.15, oy+(i+1)*cell+cell*0.55); });
-  SIDES.forEach((a,i)=>SIDES.forEach((b,j)=>{
-    const x=ox+(j+1)*cell, y=oy+(i+1)*cell;
-    const v=a===b?null:tbl[a][b];
-    const hot=highlight&&highlight[0]===a&&highlight[1]===b;
-    ctx.fillStyle=hot?"rgba(61,220,151,0.35)":(v==null?"rgba(255,255,255,0.03)":"rgba(57,194,255,0.10)");
-    rr(x+1,y+1,cell-2,cell-2,4); ctx.fill();
-    ctx.fillStyle=v==null?"#3c4c74":"#e9eefb"; ctx.textAlign="center";
-    ctx.fillText(a===b?"·":(v==null?"∞":v), x+cell/2, y+cell/2);
-    ctx.textAlign="left";
-  }));
-}
-function drawLayoutChips(layout,ox,oy,cell,opts){
-  opts=opts||{};
-  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
-    const type=layout[r][c], x=ox+c*cell, y=oy+r*cell;
-    const hot=opts.hot&&opts.hot.has(r+","+c);
-    ctx.fillStyle=hot?"rgba(61,220,151,0.30)":"rgba(20,34,60,0.9)";
-    rr(x+2,y+2,cell-4,cell-4,8); ctx.fill();
-    ctx.strokeStyle=hot?"#3ddc97":TYPECOLOR[type]; ctx.lineWidth=hot?2.5:1.5; ctx.stroke();
-    ctx.fillStyle=TYPECOLOR[type]; ctx.font="bold "+(cell*0.4)+"px sans-serif";
-    ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.fillText(type, x+cell/2, y+cell/2);
-    if(opts.sub){ ctx.fillStyle="#96a7cf"; ctx.font=(cell*0.17)+"px ui-monospace,monospace";
-      ctx.fillText(opts.sub(r,c,type), x+cell/2, y+cell*0.82); }
-  }
-}
-function drawNested(cx,cy,size,depth){
-  if(depth===0){ ctx.fillStyle="rgba(120,170,255,0.20)"; ctx.fillRect(cx,cy,size,size); return; }
-  const cell=size/5, lay=depth===3?ROOMS.T.layout:null;
-  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
-    const type=lay?lay[r][c]:"T";
-    ctx.strokeStyle="rgba(140,180,255,0.13)";
-    ctx.strokeRect(cx+c*cell,cy+r*cell,cell,cell);
-    if(depth===1){ ctx.fillStyle=TYPECOLOR[type]+"55"; ctx.fillRect(cx+c*cell+1,cy+r*cell+1,cell-2,cell-2); }
-    else drawNested(cx+c*cell,cy+r*cell,cell,depth-1);
-  }
-}
-
-/* ---------- Act 1: the descent ---------- */
-function sceneDescent(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  // segments: [img, size, viewFrom, viewTo, t0, t1, caption]
-  const segs=[
-    [IMG25,25,[0,0,25],[5,5,15],0.00,0.14,"Room T, deployed once: a maze 25 tiles wide"],
-    [IMG25,25,[5,5,15],[10,10,5],0.14,0.30,"Every tile is a room. Take the one in the middle, a t…"],
-    [IMG125,125,[50,50,25],[55,55,15],0.30,0.44,"…it opens into a maze 125 wide"],
-    [IMG125,125,[55,55,15],[60,60,5],0.44,0.58,"Take the middle room again, another t…"],
-    [IMG625,625,[300,300,25],[305,305,15],0.58,0.70,"…625 wide, and still going"],
-    [IMG625,625,[305,305,15],[310,310,5],0.70,0.84,"One more dive, to the bottom…"],
-  ];
-  for(const [img,size,a,b,t0,t1,cap] of segs){
-    if(t>=t0&&t<=t1){ const e=ease((t-t0)/(t1-t0)), v=lerpView(a,b,e);
-      drawView(img,size,v[0],v[1],v[2]); caption(cap); return; }
-    if(t>t1){ var last=[img,size,b,cap]; }
-  }
-  if(t>0.84){ // bottom: one mundane floor plan, big
-    const e=ease(Math.min(1,(t-0.84)/0.10));
-    const cell=lerp(56,96,e), size=cell*5, ox=(cv.width-size)/2, oy=MY+(MS-size)/2;
-    ctx.fillStyle="#05080f"; ctx.fillRect(MX,MY,MS,MS);
-    drawPlan(ROOMS.t.plan,ox,oy,cell,null);
-    caption("…one ordinary room. Five tiles wide. Four doors.","#3ddc97");
-    return;
-  }
-  if(last){ drawView(last[0],last[1],last[2][0],last[2][1],last[2][2]); caption(last[3]); }
-}
-/* ---------- Act 2: zoom out, then DFS ---------- */
-function sceneSearch(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  if(t<0.12){ const e=ease(t/0.12), v=lerpView([50,50,25],[0,0,125],e);
-    drawView(IMG125,125,v[0],v[1],v[2]); caption("Back up. The whole 125 wide maze."); return; }
-  drawView(IMG125,125,0,0,125);
-  const p=Math.min(1,(t-0.12)/0.74);
-  const idx=Math.floor(p*DFS.events.length);
-  const stack=[], dead=new Set();
-  for(let i=0;i<idx;i++){ const [k,x,y]=DFS.events[i];
-    if(k==="push") stack.push([x,y]); else { stack.pop(); dead.add(x+","+y); } }
-  const cs=MS/125;
-  ctx.fillStyle="rgba(255,71,87,0.28)";
-  dead.forEach(k=>{ const [x,y]=k.split(",").map(Number);
-    ctx.fillRect(MX+x*cs,MY+y*cs,cs,cs); });
-  if(stack.length){
-    ctx.strokeStyle="#ff4757"; ctx.lineWidth=5; ctx.lineJoin="round"; ctx.lineCap="round";
-    ctx.shadowColor="#ff4757"; ctx.shadowBlur=8;
-    ctx.beginPath();
-    stack.forEach(([x,y],i)=>{ const px=MX+(x+0.5)*cs, py=MY+(y+0.5)*cs;
-      if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
-    ctx.stroke(); ctx.shadowBlur=0;
-    const [hx,hy]=stack[stack.length-1];
-    ctx.fillStyle="#fff"; ctx.beginPath();
-    ctx.arc(MX+(hx+0.5)*cs, MY+(hy+0.5)*cs, 5,0,6.29); ctx.fill();
-  }
-  if(p>=1){
-    caption("Through. "+DFS.pathLen+" steps, after abandoning "+(DFS.explored-223)+" dead end cells.","#3ddc97");
-  } else {
-    caption("Depth-first search: walk on, and back up when stuck. Red smudges are dead ends.");
-  }
-}
-/* ---------- Acts 3 to 8 ---------- */
-function sceneFloor(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  const cell=86, ox=60, oy=90;
-  ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
-  ctx.fillText("Room T, mundane floor plan", ox, 48);
-  const maxD=Math.min(12, Math.floor(t*13));
-  drawPlan(ROOMS.T.plan,ox,oy,cell,{dist:DATA.floodT.dist,maxD});
-  const tx=560;
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("The other rooms, summarised:", tx, 78);
-  drawTable("t",DATA.levels[0].t,tx,120,34);
-  drawTable("9",DATA.levels[0]["9"],tx,330,34);
-  ctx.fillStyle="#96a7cf"; ctx.font="13px sans-serif";
-  ctx.fillText("Room 9: every door is a dead end.", tx, 545);
-  ctx.fillStyle="#e9eefb"; ctx.font="15px sans-serif";
-  ctx.fillText("West door flood, step by step. The numbers are", ox, 545);
-  ctx.fillText("distances. Read the other doors off and the table is done.", ox, 568);
-}
-function sceneSeal(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
-  ctx.fillText("Room T is made of these 25 rooms", 60, 48);
-  const cell=82, ox=60, oy=80;
-  const phase=Math.floor(t*6);
-  const hot=new Set();
-  const border=[[0,0],[0,1],[0,2],[0,3],[0,4],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[4,0],[3,0],[2,0],[1,0]];
-  for(let i=0;i<Math.min(border.length, phase*3);i++) hot.add(border[i][0]+","+border[i][1]);
-  drawLayoutChips(ROOMS.T.layout,ox,oy,cell,{hot});
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("Room T's own table, level 0:", 540, 100);
-  drawTable("T",DATA.levels[0].T,540,140,34);
-  ctx.fillText("Room T's table, level 1:", 540, 330);
-  const hl = t>0.45 ? ["W","E"] : null;
-  drawTable("T",DATA.levels[1].T,540,370,34,hl);
-  ctx.fillStyle="#e9eefb"; ctx.font="15px sans-serif";
-  ctx.fillText("North and South have gone ∞. Only the middle route lives.", 60, 545);
-}
-function sceneDijkstra(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
-  ctx.fillText("Dijkstra over (room, door) states, inside room T", 60, 48);
-  const cell=74, ox=48, oy=80;
-  const tr=DATA.trace, total=tr.settled.length;
-  const shown=Math.min(total, Math.floor(t*(total+14)));
-  const hot=new Set(), stateDots=[];
-  for(let i=0;i<shown;i++){ const s=tr.settled[i]; hot.add(s.r+","+s.c); stateDots.push(s); }
-  drawLayoutChips(ROOMS.T.layout,ox,oy,cell,{hot,
-    sub:(r,c,type)=>{ const here=stateDots.filter(s=>s.r===r&&s.c===c);
-      return here.length?("d="+Math.min(...here.map(s=>s.d))):""; }});
-  if(t>0.72){
-    const p=tr.path; ctx.strokeStyle="#3ddc97"; ctx.lineWidth=4; ctx.beginPath();
-    p.forEach((st,i)=>{ const x=ox+(st.c+0.5)*cell, y=oy+(st.r+0.5)*cell;
-      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
-    ctx.stroke();
-    p.forEach(st=>{ ctx.fillStyle="#3ddc97"; ctx.beginPath();
-      ctx.arc(ox+(st.c+0.5)*cell, oy+(st.r+0.5)*cell, 6,0,6.29); ctx.fill(); });
-  }
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("States settled so far:", 470, 110);
-  ctx.fillStyle="#ffb454"; ctx.font="bold 34px ui-monospace,monospace";
-  ctx.fillText(Math.min(shown,total)+" / "+total, 470, 150);
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("Each state: a sub-room, and the", 470, 200);
-  ctx.fillText("door you stand at. Crossing it costs", 470, 222);
-  ctx.fillText("what its table says. Stepping to a", 470, 244);
-  ctx.fillText("neighbour costs 1.", 470, 266);
-  if(t>0.72){ ctx.fillStyle="#3ddc97"; ctx.font="bold 19px sans-serif";
-    ctx.fillText("Winning route: W → E in "+tr.total+" steps", 470, 330); }
-  ctx.fillStyle="#e9eefb"; ctx.font="15px sans-serif";
-  ctx.fillText("The 25×25 map underneath was never drawn, never searched, never stored.", 60, 545);
-}
-function sceneClimb(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  const upto=Math.min(9, Math.floor(t*12));
-  ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
-  ctx.fillText("Same nine rounds. The map explodes. The tables do not.", 60, 48);
-  const ox=70, oy=90, size=380;
-  drawNested(ox,oy,size,3);
-  ctx.strokeStyle="rgba(255,180,84,0.5)"; ctx.strokeRect(ox,oy,size,size);
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif"; ctx.textAlign="center";
-  ctx.fillText("width "+fmt(Math.pow(5,upto+1)), ox+size/2, oy+size+28);
-  ctx.strokeStyle="#3ddc97"; ctx.lineWidth=3; ctx.beginPath();
-  ctx.moveTo(ox+size+24, oy+size/2); ctx.lineTo(ox+size+84, oy+size/2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(ox+size+84,oy+size/2); ctx.lineTo(ox+size+70,oy+size/2-8);
-  ctx.lineTo(ox+size+70,oy+size/2+8); ctx.closePath(); ctx.fillStyle="#3ddc97"; ctx.fill();
-  const cx0=ox+size+110, cy0=oy+size/2-58;
-  ctx.fillStyle="rgba(20,34,60,0.95)"; rr(cx0,cy0,150,116,12); ctx.fill();
-  ctx.strokeStyle="#ffb454"; ctx.lineWidth=2; ctx.stroke();
-  ctx.fillStyle="#ffb454"; ctx.font="bold 17px sans-serif"; ctx.textAlign="center";
-  ctx.fillText("Room T", cx0+75, cy0+30);
-  ctx.fillStyle="#e9eefb"; ctx.font="13px ui-monospace,monospace";
-  ctx.fillText("W → E", cx0+75, cy0+58);
-  ctx.fillStyle=upto>=9?"#3ddc97":"#ffb454"; ctx.font="bold 19px ui-monospace,monospace";
-  ctx.fillText(fmt(DATA.levels[upto].T.W.E), cx0+75, cy0+86);
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif"; ctx.textAlign="left";
-  ctx.fillText("Level "+upto+" of 9", 70, 545);
-  if(upto>=9){ ctx.fillStyle="#3ddc97"; ctx.font="bold 17px sans-serif";
-    ctx.fillText("19,472,200. The published answer, reproduced live.", 240, 545); }
-}
-function drawMiniMap(bruteData,ox,oy,pix,pathT){
-  const {map,path}=bruteData, n=map.length;
-  ctx.fillStyle="#0a1322"; ctx.fillRect(ox,oy,n*pix,n*pix);
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    if(map[y][x]==='#'){ ctx.fillStyle="#26395e"; ctx.fillRect(ox+x*pix,oy+y*pix,pix,pix); } }
-  const upto=Math.max(2, Math.floor(pathT*path.length));
-  ctx.strokeStyle="#ffb454"; ctx.lineWidth=Math.max(1.6,pix*0.4); ctx.beginPath();
-  for(let i=0;i<Math.min(upto,path.length);i++){ const [x,y]=path[i];
-    const px=ox+(x+0.5)*pix, py=oy+(y+0.5)*pix;
+function drawSolve(img,mapSize,bruteRes,prog){
+  drawView(img,mapSize,[0,0,mapSize]);
+  const path=bruteRes.path, cs=MS/mapSize;
+  const steps=Math.min(bruteRes.answer, Math.floor(prog*bruteRes.answer));
+  const upto=steps+1;
+  ctx.strokeStyle="#ff4757"; ctx.lineCap="round"; ctx.lineJoin="round";
+  ctx.lineWidth=Math.max(2,cs*0.55);
+  ctx.shadowColor="#ff4757"; ctx.shadowBlur=Math.max(4,cs*0.5);
+  ctx.beginPath();
+  for(let i=0;i<upto;i++){ const [x,y]=path[i];
+    const px=MX+(x+0.5)*cs, py=MY+(y+0.5)*cs;
     if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); }
-  ctx.stroke();
-  const [hx,hy]=path[Math.min(upto-1,path.length-1)];
-  ctx.fillStyle="#3ddc97"; ctx.beginPath();
-  ctx.arc(ox+(hx+0.5)*pix, oy+(hy+0.5)*pix, Math.max(3,pix*0.8),0,6.29); ctx.fill();
-  return upto-1;
+  ctx.stroke(); ctx.shadowBlur=0;
+  const [hx,hy]=path[upto-1];
+  ctx.fillStyle="#ffffff"; ctx.beginPath();
+  ctx.arc(MX+(hx+0.5)*cs, MY+(hy+0.5)*cs, Math.max(2.5,cs*0.32),0,6.29); ctx.fill();
+  return steps;
 }
-function sceneProof(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
-  ctx.fillText("Brute force, on maps small enough to build", 60, 48);
-  const steps=drawMiniMap(DATA.brute1,60,80,3.4, Math.min(1,t*1.25));
-  ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("125×125, every tile drawn. The dot is walking the true", 60, 545);
-  ctx.fillText("shortest path found by searching all 15,625 tiles.", 60, 568);
-  ctx.fillStyle="#ffb454"; ctx.font="bold 22px ui-monospace,monospace";
-  ctx.fillText("step "+Math.min(steps,DATA.brute1.answer)+" / "+DATA.brute1.answer, 540, 120);
-  drawMiniMap(DATA.brute0,560,170,4.6,1);
-  ctx.fillStyle="#96a7cf"; ctx.font="13px sans-serif";
-  ctx.fillText("25×25: brute force "+DATA.brute0.answer+" · tables "+DATA.levels[1].T.W.E+" ✓", 540, 310);
-  ctx.fillStyle="#3ddc97"; ctx.font="bold 16px sans-serif";
-  ctx.fillText("125×125: brute force "+DATA.brute1.answer+" · tables "+DATA.levels[2].T.W.E+" ✓", 540, 345);
-  ctx.fillStyle="#c9d6f2"; ctx.font="14px sans-serif";
-  ctx.fillText("Two exact agreements at the sizes we can check.", 540, 385);
-  ctx.fillText("That is the licence to trust the tables at the", 540, 407);
-  ctx.fillText("size we cannot.", 540, 429);
+function drawCounter(n){
+  ctx.fillStyle="#ffb454";
+  ctx.font="bold "+Math.round(MS*0.085)+"px ui-monospace,Menlo,monospace";
+  ctx.textAlign="right"; ctx.textBaseline="alphabetic";
+  ctx.shadowColor="rgba(0,0,0,0.8)"; ctx.shadowBlur=12;
+  ctx.fillText(n.toLocaleString("en-US"), MX+MS-14, MY+MS-16);
+  ctx.shadowBlur=0;
 }
-function sceneReal(t){
-  ctx.clearRect(0,0,cv.width,cv.height);
-  const size=400, ox=(cv.width-size)/2, oy=60;
-  const pulse=0.5+0.5*Math.sin(performance.now()/600);
-  ctx.save(); ctx.globalAlpha=0.75+0.25*pulse; drawNested(ox,oy,size,3); ctx.restore();
-  ctx.strokeStyle="rgba(255,180,84,0.6)"; ctx.lineWidth=2; ctx.strokeRect(ox,oy,size,size);
-  ctx.fillStyle="#e9eefb"; ctx.textAlign="center";
-  ctx.font="bold 30px ui-monospace,monospace";
-  ctx.fillText("6,131,066,257,801", cv.width/2, oy+size+58);
-  ctx.font="16px sans-serif"; ctx.fillStyle="#96a7cf";
-  ctx.fillText("tiles wide, in the real schematic. Same nine rounds of tables.", cv.width/2, oy+size+86);
-  ctx.fillStyle="#3ddc97"; ctx.font="bold 18px sans-serif";
-  ctx.fillText("Never build the map. Price the doors.", cv.width/2, oy+size+120);
-}
-const DRAW=[sceneDescent,sceneSearch,sceneFloor,sceneSeal,sceneDijkstra,sceneClimb,sceneProof,sceneReal];
 
+/* ---- the loop: dive, solve small, dive, solve big, repeat ----
+   Phases (seconds): 
+   0 dive        0.0 - 9.0
+   1 out to 125  9.0 - 11.0
+   2 solve 125  11.0 - 18.0   (counter to 222)
+   3 hold       18.0 - 19.0
+   4 dive to 625 region, out to full 625  19.0 - 23.0
+   5 solve 625  23.0 - 32.0   (counter to 1168)
+   6 hold       32.0 - 33.5
+   7 fade out   33.5 - 35.0
+--------------------------------------------------------------- */
+const LOOP=35;
+const DIVE=[
+  [IMG25,25,[0,0,25],[5,5,15],0.0,1.6],
+  [IMG25,25,[5,5,15],[10,10,5],1.6,3.2],
+  [IMG125,125,[50,50,25],[55,55,15],3.2,4.6],
+  [IMG125,125,[55,55,15],[60,60,5],4.6,6.2],
+  [IMG625,625,[300,300,25],[305,305,15],6.2,7.4],
+  [IMG625,625,[305,305,15],[310,310,5],7.4,9.0],
+];
 function frame(now){
-  const t=Math.min(1, elapsed()/DUR[scene]);
-  $("pfill").style.width=(t*100)+"%";
-  DRAW[scene](t);
-  if(t>=1 && playing){ if(scene<SCENES.length-1) goScene(scene+1); else { playing=false; $("playBtn").textContent="▶ Play"; } }
+  const t=(now/1000)%LOOP;
+  ctx.fillStyle="#04060c"; ctx.fillRect(0,0,VW,VH);
+  if(t<9){
+    let drawn=false;
+    for(const [img,size,a,b,t0,t1] of DIVE){
+      if(t>=t0&&t<=t1){ drawView(img,size,lerpView(a,b,ease((t-t0)/(t1-t0)))); drawn=true; break; }
+    }
+    if(!drawn) drawView(IMG625,625,[310,310,5]);
+  }
+  else if(t<11){ drawView(IMG125,125,lerpView([50,50,25],[0,0,125],ease((t-9)/2))); }
+  else if(t<18){ const s=drawSolve(IMG125,125,B1, ease((t-11)/7)); drawCounter(s); }
+  else if(t<19){ const s=drawSolve(IMG125,125,B1,1); drawCounter(s); }
+  else if(t<23){
+    if(t<21){ drawView(IMG125,125,lerpView([0,0,125],[50,50,25],ease((t-19)/2))); }
+    else { drawView(IMG625,625,lerpView([300,300,25],[0,0,625],ease((t-21)/2))); }
+  }
+  else if(t<32){ const s=drawSolve(IMG625,625,B2, ease((t-23)/9)); drawCounter(s); }
+  else if(t<33.5){ const s=drawSolve(IMG625,625,B2,1); drawCounter(s); }
+  else {
+    const a=1-(t-33.5)/1.5;
+    ctx.save(); ctx.globalAlpha=Math.max(0,a);
+    const s=drawSolve(IMG625,625,B2,1); drawCounter(s);
+    ctx.restore();
+  }
   requestAnimationFrame(frame);
 }
-buildSceneBtns(); goScene(0);
 requestAnimationFrame(frame);
 </script>
 </body>
