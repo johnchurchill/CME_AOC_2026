@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 7</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script>
+"use strict";
+/* Day 7 example instructions, exactly as published */
+const INSTR=[
+  {name:"A",      kind:"at",      x:10606, y:13707},
+  {name:"B",      kind:"from",    ref:"A", dx:17, dy:-161},
+  {name:"C",      kind:"from",    ref:"D", dx:-91, dy:60},
+  {name:"E",      kind:"at",      x:10379, y:13888},
+  {name:"G",      kind:"from",    ref:"H", dx:0, dy:0},
+  {name:"SHOVEL", kind:"between", a:"F", b:"C"},
+  {name:"F",      kind:"at",      x:9960, y:13817},
+  {name:"D",      kind:"between", a:"E", b:"B"},
+];
+/* resolve in dependency order: scan the list, resolve whatever can be
+   computed from points already known, repeat until nothing changes */
+function resolveOrder(){
+  const known=new Map(), order=[];
+  let progress=true;
+  while(progress){
+    progress=false;
+    for(const ins of INSTR){
+      if(known.has(ins.name)) continue;
+      let p=null;
+      if(ins.kind==="at") p=[ins.x,ins.y];
+      else if(ins.kind==="from"&&known.has(ins.ref)){
+        const q=known.get(ins.ref); p=[q[0]+ins.dx, q[1]+ins.dy];
+      }
+      else if(ins.kind==="between"&&known.has(ins.a)&&known.has(ins.b)){
+        const u=known.get(ins.a), v=known.get(ins.b);
+        p=[(u[0]+v[0])/2,(u[1]+v[1])/2];
+      }
+      if(p){ known.set(ins.name,p); order.push({name:ins.name,x:p[0],y:p[1]}); progress=true; }
+    }
+  }
+  return order;
+}
+const POINTS=resolveOrder();
+
+/* camera target for the first k points: centroid centred on screen,
+   scale so the farthest point sits at 40% of the half-dimension
+   (which guarantees at least a 10% margin to every edge) */
+function camTarget(k,W,H){
+  const pts=POINTS.slice(0,k);
+  let cx=0, cy=0;
+  for(const p of pts){ cx+=p.x; cy+=p.y; }
+  cx/=pts.length; cy/=pts.length;
+  let md=0;
+  for(const p of pts) md=Math.max(md, Math.abs(p.x-cx), Math.abs(p.y-cy));
+  const scale= md>0 ? Math.min((0.40*W)/md, (0.40*H)/md) : Math.min(W,H)/600;
+  return {cx,cy,scale};
+}
+
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function fit(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR;
+}
+window.addEventListener("resize",fit); fit();
+
+const STEP_MS=1100, GLIDE_MS=750;
+const HOLD_END=STEP_MS*POINTS.length+3200;   // last point lands, then hold
+const CYCLE=HOLD_END+1200;                    // fade out, loop
+const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const lerp=(a,b,e)=>a+(b-a)*e;
+
+function cameraAt(t){
+  // how many points have landed by time t
+  let k=0;
+  while(k<POINTS.length && t>=k*STEP_MS) k++;
+  if(k===0) return null;
+  const target=camTarget(k,W,H);
+  if(k===1) return target;
+  const glideStart=(k-1)*STEP_MS;
+  if(t>=glideStart+GLIDE_MS) return target;
+  const prev=camTarget(k-1,W,H), e=ease((t-glideStart)/GLIDE_MS);
+  return { cx:lerp(prev.cx,target.cx,e), cy:lerp(prev.cy,target.cy,e),
+           scale:lerp(prev.scale,target.scale,e) };
+}
+
+function frame(now){
+  const t=now%CYCLE;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
+  const cam=cameraAt(t);
+  if(cam){
+    let alpha=1;
+    if(t>HOLD_END) alpha=Math.max(0,1-(t-HOLD_END)/1200);
+    ctx.save(); ctx.globalAlpha=alpha;
+    let k=0;
+    while(k<POINTS.length && t>=k*STEP_MS) k++;
+    ctx.font="13px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
+    for(let i=0;i<k;i++){
+      const p=POINTS[i];
+      const sx=W/2+(p.x-cam.cx)*cam.scale;
+      const sy=H/2-(p.y-cam.cy)*cam.scale;   // y up, like a map
+      const shovel=p.name==="SHOVEL";
+      ctx.beginPath(); ctx.arc(sx,sy,2,0,6.29);
+      ctx.fillStyle=shovel?"#ff3b30":"#ffffff"; ctx.fill();
+      if(shovel){ ctx.beginPath(); ctx.arc(sx,sy,5+2*Math.sin(now/280),0,6.29);
+        ctx.strokeStyle="rgba(255,59,48,0.55)"; ctx.lineWidth=1.5; ctx.stroke(); }
+      ctx.fillStyle=shovel?"#ff3b30":"#ffffff";
+      ctx.fillText(p.name, sx+7, sy-1);
+    }
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
