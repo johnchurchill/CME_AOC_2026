@@ -215,18 +215,135 @@ cv.addEventListener("pointerdown",e=>{
   if(UI==="intro"){ introTap(e.clientX,e.clientY); return; }
   if(UI!=="run") return;
   if(barHit(e.clientX,e.clientY)){
-    scrubbing=true; seekTo(e.clientX);
+    scrubbing=true; seekTo(e.clientX); silenceScheduled();
     if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId); } });
 cv.addEventListener("pointermove",e=>{ mouseX=e.clientX; mouseY=e.clientY;
   if(scrubbing) seekTo(e.clientX);
   let hov=false;
   if(UI==="intro"){ const L=introLayout();
-    hov=L.btns.some(b=>Math.abs(mouseX-b.cx)<=b.rx && Math.abs(mouseY-b.cy)<=b.ry); }
+    hov=L.btns.some(b=>Math.abs(mouseX-b.cx)<=b.rx && Math.abs(mouseY-b.cy)<=b.ry)
+      || (Math.abs(mouseX-L.snd.cx)<=L.snd.rx && Math.abs(mouseY-L.snd.cy)<=L.snd.ry); }
   cv.style.cursor=hov?"pointer":"default"; });
-function endScrub(){ if(scrubbing){ scrubbing=false; T0=performance.now()-scrubT; } }
+function endScrub(){ if(scrubbing){ scrubbing=false; T0=performance.now()-scrubT;
+  if(AC && SOUND_ON){ AUDIO_T0=AC.currentTime-scrubT/1000; scheduleCues(scrubT);
+    tickNext=Math.max(0, scrubT-BUILD_DELAY); } } }
 cv.addEventListener("pointerup",endScrub);
 cv.addEventListener("pointercancel",endScrub);
 const PIN_COLORS=["rgb(255,59,48)","rgb(50,205,50)","rgb(60,120,255)"];
+/* sound: everything is synthesised with Web Audio and scheduled
+   against the audio clock, which is mapped to the run clock once
+   at the start, so cues land on the timeline no matter how the
+   frames fall. A lookahead timer feeds the build ticks; the fixed
+   cues (horns, cheers, whoosh) are scheduled whole. Scrubbing
+   silences what is scheduled and rebooks what is still ahead. */
+let AC=null, MASTER=null, NOISE_BUF=null, SOUND_ON=true;
+let AUDIO_T0=0, tickTimer=null, tickNext=0, TICK_END=0, liveNodes=[];
+function atTime(tms){ return AUDIO_T0 + tms/1000; }
+function track(n){ liveNodes.push(n); return n; }
+function ensureAudio(){
+  if(AC){ if(AC.state==="suspended") AC.resume(); return true; }
+  const Ctor=window.AudioContext||window.webkitAudioContext;
+  if(!Ctor) return false;
+  AC=new Ctor();
+  MASTER=AC.createGain(); MASTER.gain.value=0.9; MASTER.connect(AC.destination);
+  NOISE_BUF=AC.createBuffer(1, AC.sampleRate*2, AC.sampleRate);
+  const d=NOISE_BUF.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  return true;
+}
+function noiseSrc(){ const src=AC.createBufferSource(); src.buffer=NOISE_BUF; src.loop=true; return src; }
+function envGain(at, peak, a, dur){
+  const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002), at+a);
+  g.gain.exponentialRampToValueAtTime(0.0001, at+dur);
+  g.connect(MASTER); return g;
+}
+function scheduleTick(at){
+  const src=noiseSrc(), f=AC.createBiquadFilter(), g=envGain(at, 0.20, 0.002, 0.045);
+  f.type="bandpass"; f.frequency.value=1500+Math.random()*700; f.Q.value=1.1;
+  src.connect(f); f.connect(g); src.start(at, Math.random()*1.5); src.stop(at+0.06);
+  track(src);
+}
+function horn(at){
+  const chords=[[261.63,329.63,392.00],[523.25,659.25,783.99]];
+  chords.forEach((ch,ci)=>{
+    const t0=at+ci*0.17, dur= ci===0 ? 0.17 : 0.8;
+    const f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=1150;
+    const g=envGain(t0, 0.14, 0.03, dur);
+    f.connect(g);
+    for(const fr of ch){
+      const o=AC.createOscillator(); o.type="sawtooth"; o.frequency.value=fr;
+      o.connect(f); o.start(t0); o.stop(t0+dur+0.05); track(o);
+    }
+  });
+}
+function cheer(at){
+  const wash=noiseSrc(), wf=AC.createBiquadFilter(), wg=envGain(at, 0.05, 0.5, 2.6);
+  wf.type="bandpass"; wf.frequency.value=620; wf.Q.value=0.5;
+  wash.connect(wf); wf.connect(wg); wash.start(at); wash.stop(at+2.7); track(wash);
+  for(let i=0;i<110;i++){
+    const tt=at+0.06+Math.pow(Math.random(),1.35)*2.2;
+    const peak=0.03+0.075*Math.sin(Math.PI*Math.min(1,(tt-at)/2.6));
+    const src=noiseSrc(), f=AC.createBiquadFilter(), g=envGain(tt, Math.max(peak,0.005), 0.004, 0.05);
+    f.type="bandpass"; f.frequency.value=1300+Math.random()*700; f.Q.value=2.2;
+    src.connect(f); f.connect(g); src.start(tt, Math.random()*1.5); src.stop(tt+0.07); track(src);
+  }
+}
+function whoosh(fromT){
+  const start=Math.max(fromT, PINS_END), end=FLIP_END;
+  if(start>=end || !AC) return;
+  const at=atTime(start), n=33, gv=new Float32Array(n), fv=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const u=(start-PINS_END)/(end-PINS_END) + (i/(n-1))*(end-start)/(end-PINS_END);
+    const b=Math.max(Math.sin(Math.PI*u),0);
+    gv[i]=0.30*Math.pow(b,1.5);
+    fv[i]=350+1150*Math.pow(b,1.2);
+  }
+  const src=noiseSrc(), f=AC.createBiquadFilter(), g=AC.createGain();
+  f.type="bandpass"; f.Q.value=1.4;
+  f.frequency.setValueCurveAtTime(fv, at, (end-start)/1000);
+  g.gain.setValueCurveAtTime(gv, at, (end-start)/1000);
+  src.connect(f); f.connect(g); g.connect(MASTER);
+  src.start(at); src.stop(atTime(end)+0.05); track(src);
+}
+function scheduleCues(fromT){
+  if(!AC || !SOUND_ON) return;
+  if(WAVE1_END>=fromT){ horn(atTime(WAVE1_END)); cheer(atTime(WAVE1_END+800)); }
+  if(FLIP_END+2000>=fromT){ horn(atTime(FLIP_END+2000)); cheer(atTime(FLIP_END+2000+800)); }
+  if(FLIP_END>fromT) whoosh(fromT);
+}
+function silenceScheduled(){
+  for(const n of liveNodes){ try{ n.stop(); }catch(e){} try{ n.disconnect(); }catch(e){} }
+  liveNodes=[];
+}
+function startTicks(){
+  if(tickTimer) return;
+  tickTimer=setInterval(()=>{
+    if(UI!=="run" || !AC || !SOUND_ON) return;
+    const t= scrubbing ? scrubT : performance.now()-T0;
+    const BT=t-BUILD_DELAY;
+    if(BT<0){ tickNext=0; return; }
+    if(tickNext<BT-450) tickNext=Math.max(0, BT-450);
+    const horizon=Math.min(BT+250, TICK_END);
+    while(tickNext<=horizon){
+      scheduleTick(atTime(BUILD_DELAY+tickNext));
+      tickNext+=STEP_MS;
+    }
+  }, 90);
+}
+function startSound(){
+  if(!SOUND_ON) return;
+  if(!ensureAudio()) return;
+  AUDIO_T0=AC.currentTime+0.06;
+  tickNext=0; liveNodes=[];
+  scheduleCues(0);
+  startTicks();
+}
+function stopSound(){
+  if(tickTimer){ clearInterval(tickTimer); tickTimer=null; }
+  silenceScheduled();
+}
 function drawCode(t){
   const act= t<BUILD_DELAY ? -1 : t<STREAM_END ? 0 : t<PULL_END ? 1 : t<PINS_END ? 2 : t<FLIP_END ? 3 : t<THOLD_END ? 4 : -1;
   const CLH=15, CX=W-322, CY0=30;
@@ -251,14 +368,14 @@ function drawCode(t){
 function frame(now){
   if(UI==="intro" || UI==="fadeout"){
     drawIntro(now);
-    if(UI==="fadeout" && now-fadeT0>=500){ UI="run"; T0=now; }
+    if(UI==="fadeout" && now-fadeT0>=500){ UI="run"; T0=now; startSound(); }
     requestAnimationFrame(frame);
     return;
   }
   if(T0===null) T0=now;
   const t= scrubbing ? scrubT : now-T0;
   if(!scrubbing && t>=RUN_END){
-    UI="intro"; introT0=now; drawIntro(now);
+    stopSound(); UI="intro"; introT0=now; drawIntro(now);
     requestAnimationFrame(frame);
     return;
   }
@@ -596,6 +713,7 @@ function buildData(data){
      its own line, the line it heads. The 109 lights with no line of
      their own ride in with the first line that names them. */
   APP_T=LIGHTS.map((l,ix)=>((l[3]>=0 ? READ_SLOT[l[3]] : ADD_SLOT[ix]))*STEP_MS+400);
+  TICK_END=(LINES.length-1)*STEP_MS+500;
   const ADD_LINE=new Array(N).fill(-1);
   LINES.forEach((ln,li)=>{
     if(READ_SLOT[li]===ADD_SLOT[ln.head]) ADD_LINE[ln.head]=li;
@@ -736,7 +854,8 @@ function introLayout(){
   const rx=Math.min(230, W*0.21), ry=54, cy=H*0.56, gap=26;
   return {btns:[
     {label:"Run with John's input", action:"john", cx:W/2-rx-gap/2, cy, rx, ry},
-    {label:"Run with your input", action:"custom", cx:W/2+rx+gap/2, cy, rx, ry}]};
+    {label:"Run with your input", action:"custom", cx:W/2+rx+gap/2, cy, rx, ry}],
+    snd:{cx:W/2, cy:cy+ry+46, rx:88, ry:20}};
 }
 function drawIntro(now){
   let a;
@@ -758,10 +877,17 @@ function drawIntro(now){
     ctx.font="bold "+Math.round(Math.min(25,b.rx*0.115))+"px Arial,Helvetica,sans-serif";
     ctx.fillText(b.label, b.cx, b.cy+1);
   }
+  const sn=L.snd, shov=Math.abs(mouseX-sn.cx)<=sn.rx && Math.abs(mouseY-sn.cy)<=sn.ry;
+  ctx.beginPath(); rrect(sn.cx-sn.rx, sn.cy-sn.ry, sn.rx*2, sn.ry*2, 12);
+  ctx.fillStyle= shov ? "rgba(255,255,255,0.30)" : "rgba(255,255,255,0.15)"; ctx.fill();
+  ctx.fillStyle="#fff";
+  ctx.font="bold 15px Arial,Helvetica,sans-serif";
+  ctx.fillText(SOUND_ON ? "Sound: On" : "Sound: Off", sn.cx, sn.cy+1);
   ctx.globalAlpha=1;
 }
 function introTap(mx,my){
   const L=introLayout();
+  if(Math.abs(mx-L.snd.cx)<=L.snd.rx && Math.abs(my-L.snd.cy)<=L.snd.ry){ SOUND_ON=!SOUND_ON; return; }
   for(const b of L.btns){
     if(Math.abs(mx-b.cx)<=b.rx && Math.abs(my-b.cy)<=b.ry){
       if(b.action==="john"){ UI="fadeout"; fadeT0=performance.now(); }
