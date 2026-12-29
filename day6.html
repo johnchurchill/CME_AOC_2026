@@ -283,14 +283,14 @@ function frame(now){
        coloured rings that close in from the edge on the light being
        identified, each ring band in the next rainbow colour */
     if(t>=IDENT_START && t<WAVE1_END && i!==CENTER_IDX){
-      const front=MAXDC*(1-(t-IDENT_START)/2000), x=(DC[i]-front)/2.2;
-      const inten=Math.exp(-x*x*1.5);
+      const front=MAXDC*(1-(t-IDENT_START)/2000), x=(DC[i]-front)/1.6;
+      const inten=Math.min(1,Math.exp(-x*x*2)*1.5);
       if(inten>0.02){ const c=PALETTE[Math.floor(DC[i]/2.5)%6];
         r=Math.round(lerp(r,c[0],inten)); gg=Math.round(lerp(gg,c[1],inten)); b=Math.round(lerp(b,c[2],inten)); }
     }
     if(t>=FLIP_END && t<FLIP_END+2000 && i!==TARGET_IDX){
-      const front=MAXDT*(1-(t-FLIP_END)/2000), x=(DT[i]-front)/2.2;
-      const inten=Math.exp(-x*x*1.5);
+      const front=MAXDT*(1-(t-FLIP_END)/2000), x=(DT[i]-front)/1.6;
+      const inten=Math.min(1,Math.exp(-x*x*2)*1.5);
       if(inten>0.02){ const c=PALETTE[Math.floor(DT[i]/2.5)%6];
         r=Math.round(lerp(r,c[0],inten)); gg=Math.round(lerp(gg,c[1],inten)); b=Math.round(lerp(b,c[2],inten)); }
     }
