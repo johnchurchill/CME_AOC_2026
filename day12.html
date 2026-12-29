@@ -224,7 +224,7 @@ const TYPECOLOR={T:"#ffb454", t:"#39c2ff", "9":"#b49aff", "2":"#ff8f6b"};
 const fmt=n=>n==null?"∞":n.toLocaleString("en-US");
 
 let scene=0, playing=true, speed=1, sceneStart=performance.now();
-const DUR=[16000,17000,13000,19000,17000,17000,14000]; // ms per scene at 1x
+const DUR=[16000,17000,13000,19000,21000,17000,14000]; // ms per scene at 1x
 
 const SCENES=[
  { title:"A workshop too big to build",
@@ -472,7 +472,7 @@ function sceneDijkstra(t){
 }
 function sceneClimb(t){
   const W=cv.width; ctx.clearRect(0,0,W,cv.height);
-  const upto=Math.min(9, Math.floor(t*10));
+  const upto=Math.min(9, Math.floor(t*12)); /* reaches level 9 at 75% and holds it there */
   ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
   ctx.fillText("Same nine rounds. The map explodes. The tables do not.", 60, 48);
   // nested visual shrinking to a chip
