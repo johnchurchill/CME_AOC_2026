@@ -89,15 +89,15 @@ function drawView(img,mapSize,v){
   const px=img.width/mapSize;
   ctx.drawImage(img, v[0]*px, v[1]*px, v[2]*px, v[2]*px, MX,MY,MS,MS);
 }
-function drawPlanBig(plan){
-  const cell=MS/5;
+function drawPlanBig(plan,scaleIn){
+  const cell=MS/5*scaleIn, off=(MS-cell*5)/2;
   for(let y=0;y<5;y++)for(let x=0;x<5;x++){
     ctx.fillStyle=plan[y][x]==='#'?"#2c4470":(((x+y)%2)?"#131f38":"#182a4a");
-    ctx.fillRect(MX+x*cell,MY+y*cell,cell,cell);
+    ctx.fillRect(MX+off+x*cell,MY+off+y*cell,cell,cell);
   }
   ctx.fillStyle="#ffb454";
   for(const s of SIDES){ const [x,y]=doorPos(s);
-    ctx.beginPath(); ctx.arc(MX+(x+0.5)*cell, MY+(y+0.5)*cell, cell*0.15,0,6.29); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(MX+off+(x+0.5)*cell, MY+off+(y+0.5)*cell, cell*0.15,0,6.29); ctx.fill(); }
 }
 function drawSolve(img,mapSize,bruteRes,prog){
   drawView(img,mapSize,[0,0,mapSize]);
@@ -121,56 +121,33 @@ function drawCounter(n){
   ctx.fillStyle="#ffb454";
   ctx.font="bold "+Math.round(MS*0.085)+"px ui-monospace,Menlo,monospace";
   ctx.textAlign="right"; ctx.textBaseline="alphabetic";
-  ctx.shadowColor="rgba(0,0,0,0.8)"; ctx.shadowBlur=12;
+  ctx.shadowColor="rgba(0,0,0,0.85)"; ctx.shadowBlur=14;
   ctx.fillText(n.toLocaleString("en-US"), MX+MS-14, MY+MS-16);
   ctx.shadowBlur=0;
 }
 
-/* ---- the loop: dive, solve small, dive, solve big, repeat ----
-   Phases (seconds): 
-   0 dive        0.0 - 9.0
-   1 out to 125  9.0 - 11.0
-   2 solve 125  11.0 - 18.0   (counter to 222)
-   3 hold       18.0 - 19.0
-   4 dive to 625 region, out to full 625  19.0 - 23.0
-   5 solve 625  23.0 - 32.0   (counter to 1168)
-   6 hold       32.0 - 33.5
-   7 fade out   33.5 - 35.0
---------------------------------------------------------------- */
-const LOOP=35;
-const DIVE=[
-  [IMG25,25,[0,0,25],[5,5,15],0.0,1.6],
-  [IMG25,25,[5,5,15],[10,10,5],1.6,3.2],
-  [IMG125,125,[50,50,25],[55,55,15],3.2,4.6],
-  [IMG125,125,[55,55,15],[60,60,5],4.6,6.2],
-  [IMG625,625,[300,300,25],[305,305,15],6.2,7.4],
-  [IMG625,625,[305,305,15],[310,310,5],7.4,9.0],
-];
+/* ---- timeline (seconds), loops forever ----
+   dive to a floor plan · out · solve 125 (222) · dive · out to 625 · solve 625 (1,168) · fade */
+const LOOP=34.5;
 function frame(now){
   const t=(now/1000)%LOOP;
   ctx.fillStyle="#04060c"; ctx.fillRect(0,0,VW,VH);
-  if(t<9){
-    let drawn=false;
-    for(const [img,size,a,b,t0,t1] of DIVE){
-      if(t>=t0&&t<=t1){ drawView(img,size,lerpView(a,b,ease((t-t0)/(t1-t0)))); drawn=true; break; }
-    }
-    if(!drawn) drawView(IMG625,625,[310,310,5]);
-  }
-  else if(t<11){ drawView(IMG125,125,lerpView([50,50,25],[0,0,125],ease((t-9)/2))); }
-  else if(t<18){ const s=drawSolve(IMG125,125,B1, ease((t-11)/7)); drawCounter(s); }
-  else if(t<19){ const s=drawSolve(IMG125,125,B1,1); drawCounter(s); }
-  else if(t<23){
-    if(t<21){ drawView(IMG125,125,lerpView([0,0,125],[50,50,25],ease((t-19)/2))); }
-    else { drawView(IMG625,625,lerpView([300,300,25],[0,0,625],ease((t-21)/2))); }
-  }
-  else if(t<32){ const s=drawSolve(IMG625,625,B2, ease((t-23)/9)); drawCounter(s); }
-  else if(t<33.5){ const s=drawSolve(IMG625,625,B2,1); drawCounter(s); }
-  else {
-    const a=1-(t-33.5)/1.5;
-    ctx.save(); ctx.globalAlpha=Math.max(0,a);
-    const s=drawSolve(IMG625,625,B2,1); drawCounter(s);
-    ctx.restore();
-  }
+  if(t<1.4)       drawView(IMG25,25,lerpView([0,0,25],[5,5,15],ease(t/1.4)));
+  else if(t<2.8)  drawView(IMG25,25,lerpView([5,5,15],[10,10,5],ease((t-1.4)/1.4)));
+  else if(t<4.2)  drawView(IMG125,125,lerpView([50,50,25],[55,55,15],ease((t-2.8)/1.4)));
+  else if(t<5.6)  drawView(IMG125,125,lerpView([55,55,15],[60,60,5],ease((t-4.2)/1.4)));
+  else if(t<7.5)  drawPlanBig(ROOMS.t.plan, lerp(0.55,1,ease((t-5.6)/1.9)));
+  else if(t<8.7)  drawView(IMG125,125,lerpView([60,60,5],[50,50,25],ease((t-7.5)/1.2)));
+  else if(t<10)   drawView(IMG125,125,lerpView([50,50,25],[0,0,125],ease((t-8.7)/1.3)));
+  else if(t<17){ const s=drawSolve(IMG125,125,B1,ease((t-10)/7)); drawCounter(s); }
+  else if(t<18){ const s=drawSolve(IMG125,125,B1,1); drawCounter(s); }
+  else if(t<19.5) drawView(IMG125,125,lerpView([0,0,125],[50,50,25],ease((t-18)/1.5)));
+  else if(t<20.7) drawView(IMG125,125,lerpView([50,50,25],[60,60,5],ease((t-19.5)/1.2)));
+  else if(t<22.5) drawView(IMG625,625,lerpView([300,300,25],[0,0,625],ease((t-20.7)/1.8)));
+  else if(t<31.5){ const s=drawSolve(IMG625,625,B2,ease((t-22.5)/9)); drawCounter(s); }
+  else if(t<33){ const s=drawSolve(IMG625,625,B2,1); drawCounter(s); }
+  else { ctx.save(); ctx.globalAlpha=Math.max(0,1-(t-33)/1.5);
+    const s=drawSolve(IMG625,625,B2,1); drawCounter(s); ctx.restore(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
