@@ -36,6 +36,7 @@ const DC=LIGHTS.map(l=>Math.hypot(l[1]-20,l[2]-20));
 const MAXDC=Math.max.apply(null,DC);
 const DT=LIGHTS.map(l=>Math.hypot(l[4]-LIGHTS[TARGET_IDX][4], l[5]-LIGHTS[TARGET_IDX][5]));
 const MAXDT=Math.max.apply(null,DT);
+const STEP1=2000/(Math.ceil(MAXDC/1.55)+3), STEP2=2000/(Math.ceil(MAXDT/1.55)+3);
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
 let W=0,H=0,DPR=1;
 function fit(){
@@ -125,23 +126,28 @@ const THOLD_END=TZOOM_END+5000;
 const CYCLE=THOLD_END+1500;
 const ease=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const lerp=(a,b,e)=>a+(b-a)*e;
-/* the board tumbles for five seconds: it spins in its plane while
-   flipping over, both motions sharing one velocity profile that eases
-   in over half a second, runs at full speed, and eases out over the
-   last half second, rest to rest. One full spin and one and a half
-   flips land it exactly on the true placement. */
-function angleProgress(ms){
-  const T=5000, r=500, x=Math.min(T,Math.max(0,ms)), total=T-r;
-  let a;
-  if(x<r) a=x*x/(2*r);
-  else if(x<=T-r) a=r/2+(x-r);
-  else { const u=x-(T-r); a=r/2+(T-2*r)+u-u*u/(2*r); }
-  return a/total;
+/* the board tumbles for five seconds along an irregular path: two full
+   spins in its plane, two flips over the horizontal axis then three
+   back, and two flips over the vertical axis then two back, which nets
+   out to exactly the true placement. Each motion runs at full speed
+   with only a quarter second ease at its ends and at its reversals. */
+function prof(t,t0,t1,ramp){
+  const span=t1-t0, L=Math.min(ramp,span/2), total=span-L;
+  const x=Math.min(span,Math.max(0,t-t0));
+  let R;
+  if(x<L){ const u=x/L; R=L*(u*u*u-u*u*u*u/2); }
+  else if(x<=span-L){ R=L/2+(x-L); }
+  else { const u=(x-(span-L))/L; R=L/2+(span-2*L)+L*u-L*(u*u*u-u*u*u*u/2); }
+  return R/total;
 }
 function tumblePos(l,t){
-  const A=angleProgress(t-PINS_END);
-  const th=2*Math.PI*A, ph=3*Math.PI*A;
-  const u=l[1]-20, v=(l[2]-20)*Math.cos(ph);
+  const ms=t-PINS_END;
+  const th=4*Math.PI*prof(ms,0,5000,250);
+  const ph= ms<1600 ? 2*Math.PI*prof(ms,0,1600,250)
+                    : 2*Math.PI-3*Math.PI*prof(ms,1600,5000,250);
+  const ps= ms<2300 ? 2*Math.PI*prof(ms,0,2300,250)
+                    : 2*Math.PI*(1-prof(ms,2300,5000,250));
+  const u=(l[1]-20)*Math.cos(ps), v=(l[2]-20)*Math.cos(ph);
   return [20 + u*Math.cos(th) - v*Math.sin(th),
           20 + u*Math.sin(th) + v*Math.cos(th)];
 }
@@ -153,8 +159,7 @@ function buildTargets(){
     for(let i=0;i<N;i++){
       if(ADD_SLOT[i]>d-1) continue;
       any=true; const l=LIGHTS[i];
-      const px= SETTLE_SLOT[i]<=d-1 ? l[1] : l[1]+l[6];
-      const py= SETTLE_SLOT[i]<=d-1 ? l[2] : l[2]+l[7];
+      const px=l[1], py=l[2];
       if(px<minx)minx=px; if(px>maxx)maxx=px;
       if(py<miny)miny=py; if(py>maxy)maxy=py;
     }
@@ -275,24 +280,20 @@ function frame(now){
     const st=SETTLE_SLOT[i]*STEP_MS;
     const settledF= t<st ? 0 : t>=st+650 ? 1 : ease((t-st)/650);
     const appear=Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/300);
-    const g=Math.round(lerp(255,176,Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/5000)));
+    const g=Math.round(lerp(255,112,Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/5000)));
     let r=g, gg=g, b=g;
     const bright=lerp(0.5,1,settledF)*appear;
     r=Math.round(r*bright); gg=Math.round(gg*bright); b=Math.round(b*bright);
-    /* rainbow identification waves: the other lights flare in bright
-       coloured rings that close in from the edge on the light being
-       identified, each ring band in the next rainbow colour */
+    /* rainbow identification waves: discrete rings of lights switch
+       hard on in a colour, then off, the lit rings separated by dark
+       rings, stepping in from the edge onto the light being identified */
     if(t>=IDENT_START && t<WAVE1_END && i!==CENTER_IDX){
-      const front=MAXDC*(1-(t-IDENT_START)/2000), x=(DC[i]-front)/1.6;
-      const inten=Math.min(1,Math.exp(-x*x*2)*1.5);
-      if(inten>0.02){ const c=PALETTE[Math.floor(DC[i]/2.5)%6];
-        r=Math.round(lerp(r,c[0],inten)); gg=Math.round(lerp(gg,c[1],inten)); b=Math.round(lerp(b,c[2],inten)); }
+      const bd=Math.floor(DC[i]/1.55), stp=Math.floor((t-IDENT_START)/STEP1);
+      if((bd+stp)%3===0){ const c=PALETTE[Math.floor((bd+stp)/3)%6]; r=c[0]; gg=c[1]; b=c[2]; }
     }
     if(t>=FLIP_END && t<FLIP_END+2000 && i!==TARGET_IDX){
-      const front=MAXDT*(1-(t-FLIP_END)/2000), x=(DT[i]-front)/1.6;
-      const inten=Math.min(1,Math.exp(-x*x*2)*1.5);
-      if(inten>0.02){ const c=PALETTE[Math.floor(DT[i]/2.5)%6];
-        r=Math.round(lerp(r,c[0],inten)); gg=Math.round(lerp(gg,c[1],inten)); b=Math.round(lerp(b,c[2],inten)); }
+      const bd=Math.floor(DT[i]/1.55), stp=Math.floor((t-FLIP_END)/STEP2);
+      if((bd+stp)%3===0){ const c=PALETTE[Math.floor((bd+stp)/3)%6]; r=c[0]; gg=c[1]; b=c[2]; }
     }
     if(i===CENTER_IDX){
       const cf= t<WAVE1_END ? 0 : t<PULL_END ? Math.min(1,(t-WAVE1_END)/250) : 0;
