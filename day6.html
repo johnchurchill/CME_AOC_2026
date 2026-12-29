@@ -384,7 +384,7 @@ function frame(now){
       if(BT-d.tau<500){
         const pr=(BT-d.tau)/500, e=ease(pr), sy0=d.startY+LH/2;
         const tp=[d.tx, d.ty];
-        ctx.font=Math.max(4,13*(1-0.7*e)).toFixed(1)+"px ui-monospace,Menlo,monospace";
+        ctx.font=Math.max(7,13*(1-0.35*e)).toFixed(1)+"px ui-monospace,Menlo,monospace";
         ctx.fillStyle="rgba(60,179,113,"+(1-pr*pr*pr).toFixed(3)+")";
         ctx.fillText(TEXTS[j], LIST_X+(SX(tp)-LIST_X)*e, sy0+(SY(tp)-sy0)*e);
         ctx.font="13px ui-monospace,Menlo,monospace";
