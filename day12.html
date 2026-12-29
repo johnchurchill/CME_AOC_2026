@@ -251,7 +251,7 @@ function makeMapImage(map,cellPx){
   return c;
 }
 const MAP0=DATA.brute0.map, MAP1=DATA.brute1.map, MAP2=buildMap(2);
-const IMG25=makeMapImage(MAP0,20), IMG125=makeMapImage(MAP1,7), IMG625=makeMapImage(MAP2,2);
+const IMG25=makeMapImage(MAP0,40), IMG125=makeMapImage(MAP1,24), IMG625=makeMapImage(MAP2,6);
 const MX=112, MY=8, MS=556; // stage square for maps
 function drawView(img,mapSize,vx,vy,vw){
   const px=img.width/mapSize;
@@ -513,7 +513,7 @@ function sceneDijkstra(t){
   ctx.clearRect(0,0,cv.width,cv.height);
   ctx.fillStyle="#e9eefb"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
   ctx.fillText("Dijkstra over (room, door) states, inside room T", 60, 48);
-  const cell=82, ox=60, oy=80;
+  const cell=74, ox=48, oy=80;
   const tr=DATA.trace, total=tr.settled.length;
   const shown=Math.min(total, Math.floor(t*(total+14)));
   const hot=new Set(), stateDots=[];
@@ -530,16 +530,16 @@ function sceneDijkstra(t){
       ctx.arc(ox+(st.c+0.5)*cell, oy+(st.r+0.5)*cell, 6,0,6.29); ctx.fill(); });
   }
   ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("States settled so far:", 540, 110);
+  ctx.fillText("States settled so far:", 470, 110);
   ctx.fillStyle="#ffb454"; ctx.font="bold 34px ui-monospace,monospace";
-  ctx.fillText(Math.min(shown,total)+" / "+total, 540, 150);
+  ctx.fillText(Math.min(shown,total)+" / "+total, 470, 150);
   ctx.fillStyle="#96a7cf"; ctx.font="14px sans-serif";
-  ctx.fillText("Each state: a sub-room and the door", 540, 200);
-  ctx.fillText("you are standing at. Crossing a room", 540, 222);
-  ctx.fillText("costs what its table says. Stepping", 540, 244);
-  ctx.fillText("to a neighbour costs 1.", 540, 266);
+  ctx.fillText("Each state: a sub-room, and the", 470, 200);
+  ctx.fillText("door you stand at. Crossing it costs", 470, 222);
+  ctx.fillText("what its table says. Stepping to a", 470, 244);
+  ctx.fillText("neighbour costs 1.", 470, 266);
   if(t>0.72){ ctx.fillStyle="#3ddc97"; ctx.font="bold 19px sans-serif";
-    ctx.fillText("Winning route: W → E in "+tr.total+" steps", 540, 330); }
+    ctx.fillText("Winning route: W → E in "+tr.total+" steps", 470, 330); }
   ctx.fillStyle="#e9eefb"; ctx.font="15px sans-serif";
   ctx.fillText("The 25×25 map underneath was never drawn, never searched, never stored.", 60, 545);
 }
