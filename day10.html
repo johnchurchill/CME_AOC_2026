@@ -376,7 +376,7 @@ function loadLevel(i){
   $("par").textContent = mode==="P2" ? lvl.par : part1Par();
   $("explored").textContent="—";
   setMsg(lvl.sub);
-  updateHUD(); draw(0);
+  updateHUD();
 }
 function part1Par(){ return P.start.reduce((a,p)=>a+(dist.get(p[0]+","+p[1])||0),0); }
 function setMsg(t){ $("msg").textContent=t; }
@@ -402,6 +402,14 @@ function updateProduct(){
     : banked.length+" of "+LEVELS.length+" regions banked at par.";
 }
 
+window.addEventListener("error",e=>{
+  const m=$("msg"); if(m) m.textContent="⚠ Error caught: "+(e.message||"unknown")+" — please tell Gilfoyle this text.";
+});
+function drainQueue(){
+  if(!moveQueue.length||anim||solving||playing) return;
+  const d=moveQueue.shift(); doMove(d);
+  if(!anim) drainQueue(); /* a blocked move starts no animation; keep draining */
+}
 function doMove(dir){
   if(solving||playing) return;
   if(anim){ if(moveQueue.length<24) moveQueue.push(dir); return; }
@@ -433,7 +441,7 @@ function startAnim(dir){
 function undo(){
   if(anim||solving||playing||!history.length) return;
   state=history.pop(); moves=Math.max(0,moves-1); selected=0;
-  updateHUD(); draw(0); setMsg("Undone.");
+  updateHUD(); setMsg("Undone.");
 }
 function reset(){ if(solving||playing) return; loadLevel(li); }
 
@@ -540,7 +548,7 @@ cv.addEventListener("click",e=>{
   const r=cv.getBoundingClientRect(), cell=cv.width/P.W;
   const x=Math.floor((e.clientX-r.left)*cv.width/r.width/cell), y=Math.floor((e.clientY-r.top)*cv.height/r.height/(cv.height/P.H));
   const idx=state.findIndex(p=>p[0]===x&&p[1]===y);
-  if(idx>=0){ selected=idx; draw(0); }
+  if(idx>=0){ selected=idx; }
 });
 $("helpBtn").onclick=()=>$("intro").classList.remove("hidden");
 $("startBtn").onclick=()=>$("intro").classList.add("hidden");
@@ -570,6 +578,12 @@ function seedCracks(){
     cracks.push({x,y,a:rnd()*6.28,l:rnd()*0.3+0.12}); } }
 }
 function draw(now){
+  try{ drawFrame(now); }catch(err){
+    const m=$("msg"); if(m) m.textContent="⚠ Draw error caught: "+err.message+" — please tell Gilfoyle this text.";
+  }
+  requestAnimationFrame(draw);
+}
+function drawFrame(now){
   const cell=cv.width/P.W, ch=cv.height/P.H;
   ctx.clearRect(0,0,cv.width,cv.height);
   const g=ctx.createLinearGradient(0,0,0,cv.height);
@@ -614,7 +628,7 @@ function draw(now){
   // broadcast ripples
   ripples=ripples.filter(r=>now-r.t0<700);
   for(const r of ripples){
-    const t=(now-r.t0)/700, rad=t*Math.max(cv.width,cv.height)*0.75;
+    const t=Math.max(0,(now-r.t0)/700), rad=Math.max(0,t*Math.max(cv.width,cv.height)*0.75);
     ctx.beginPath(); ctx.arc(cv.width/2,-10,rad,0,6.29);
     ctx.strokeStyle="rgba(57,194,255,"+(0.35*(1-t))+")"; ctx.lineWidth=3; ctx.stroke();
   }
@@ -625,18 +639,16 @@ function draw(now){
     const used=new Set();
     pos=state.map(p=>{
       // match each robot to its nearest previous position
-      let bf=null,bd=1e9;
+      let bf=null,bd=1e9,bi=-1;
       anim.from.forEach((f,fi)=>{ if(used.has(fi))return;
         const d=(f[0]-p[0])*(f[0]-p[0])+(f[1]-p[1])*(f[1]-p[1]);
-        if(d<bd){bd=d;bf=f;used.add(fi);} });
+        if(d<bd){bd=d;bf=f;bi=fi;} });
+      if(bi>=0) used.add(bi);
       bf=bf||p;
-      return [bf[0]+(p[0]-bf[0])*e, bf[1]+(p[1]-bf[1])*e];
+      const ix=bf[0]+(p[0]-bf[0])*e, iy=bf[1]+(p[1]-bf[1])*e;
+      return [isFinite(ix)?ix:p[0], isFinite(iy)?iy:p[1]];
     });
-    if(t>=1){ anim=null;
-      if(moveQueue.length && !solving && !playing){
-        const d=moveQueue.shift(); setTimeout(()=>doMove(d),10);
-      }
-    }
+    if(t>=1){ anim=null; setTimeout(drainQueue,10); }
   }
   pos.forEach((p,i)=>{
     const cx=(p[0]+0.5)*cell, cy=(p[1]+0.5)*ch, rad=cell*0.32;
@@ -666,7 +678,6 @@ function draw(now){
   for(const f of snow){ f.y+=f.s; f.x+=Math.sin(now/900+f.ph)*0.15;
     if(f.y>cv.height){ f.y=-2; f.x=Math.random()*cv.width; }
     ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,6.29); ctx.fill(); }
-  requestAnimationFrame(draw);
 }
 
 /* ---------- boot ---------- */
