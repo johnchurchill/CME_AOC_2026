@@ -72,7 +72,7 @@ function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0;
   let z=Math.imul(a^a>>>15,1|a); z=z+Math.imul(z^z>>>7,61|z)^z;
   return ((z^z>>>14)>>>0)/4294967296; }; }
 const STEP_MS=31;
-const BUILD_DELAY=4500;
+const BUILD_DELAY=3000;
 let READ_SLOT=[];
 /* add and settle slots, from the reading order */
 let ADJ=[], WIRES=[];
@@ -261,7 +261,7 @@ function frame(now){
   /* wires, drawn once a line naming them has been read */
   ctx.lineWidth=1;
   for(const e of WIRES){
-    const wt=e[2]*STEP_MS+500;
+    const wt=e[2]*STEP_MS+400;
     if(BT<wt || !VIS[e[0]] || !VIS[e[1]]) continue;
     ctx.strokeStyle="rgba(150,175,200,"+(0.34*Math.min(1,(BT-wt)/800)*(1-blueE)).toFixed(3)+")";
     ctx.beginPath(); ctx.moveTo(SX(POS[e[0]]),SY(POS[e[0]]));
@@ -363,38 +363,35 @@ function frame(now){
     ctx.font=Math.round(8*ZF)+"px ui-monospace,Menlo,monospace";
     ctx.fillText(ANSWER, SX(p)+15*ZF, SY(p)+8*ZF);
   }
-  /* the manual, medium green at the upper left, flowing off the bottom.
-     It fades in over the second half of the opening second. Each line
-     flies to the loose spot of the light it names, and that light
-     appears exactly when the line lands. */
+  /* the manual, medium green at the upper left, flowing off the
+     bottom. It slides in from the left over half a second, with no
+     fade. Each line flies to the middle of the group of lights its
+     arrival introduces, shrinking and fading as it goes, and those
+     lights appear while the line is still faintly visible over the
+     spot, just before it vanishes. */
   const listA= t<2000 ? 0 : 1;
   ctx.globalAlpha=alpha*listA;
-  let FALLY=0;
-  if(t>=2000 && t<4000){
-    const el=(t-2000)/1000;
-    let q;
-    if(el<1.8) q=el/1.8667;
-    else { const w=(el-1.8)/0.2; q=(1.8+0.2*(w-w*w+w*w*w/3))/1.8667; }
-    FALLY=-H*(1-q);
-  }
+  let SLIDEX=-280;
+  if(t>=2500) SLIDEX=0;
+  else if(t>=2000) SLIDEX=-280*(1-ease((t-2000)/500));
   ctx.font="13px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
   let S=0;
   for(let j=0;j<TEXTS.length;j++){
     const d=DEPART.get(j);
-    const y=LIST_TOP+j*LH-S+FALLY;
+    const y=LIST_TOP+j*LH-S;
     if(d && BT>=d.tau){
       S+=LH*Math.min(1,(BT-d.tau)/500);
       if(BT-d.tau<500){
-        const e=ease((BT-d.tau)/500), sy0=d.startY+LH/2, hl=LIGHTS[d.idx];
-        const tp=[hl[1]+hl[6], hl[2]+hl[7]];
+        const pr=(BT-d.tau)/500, e=ease(pr), sy0=d.startY+LH/2;
+        const tp=[d.tx, d.ty];
         ctx.font=Math.max(4,13*(1-0.7*e)).toFixed(1)+"px ui-monospace,Menlo,monospace";
-        ctx.fillStyle="rgb(60,179,113)";
+        ctx.fillStyle="rgba(60,179,113,"+(1-pr).toFixed(3)+")";
         ctx.fillText(TEXTS[j], LIST_X+(SX(tp)-LIST_X)*e, sy0+(SY(tp)-sy0)*e);
         ctx.font="13px ui-monospace,Menlo,monospace";
       }
       continue;
     }
-    if(y>-LH && y<H+LH){ ctx.fillStyle="rgb(60,179,113)"; ctx.fillText(TEXTS[j], LIST_X, y+LH/2); }
+    if(y>-LH && y<H+LH){ ctx.fillStyle="rgb(60,179,113)"; ctx.fillText(TEXTS[j], LIST_X+SLIDEX, y+LH/2); }
   }
   ctx.globalAlpha=alpha;
   ctx.restore();
@@ -545,9 +542,9 @@ function buildData(data){
     for(const nb of ln.nbrs) if(s<ADD_SLOT[nb]) ADD_SLOT[nb]=s; });
   WIRES.forEach(w=>{ if(w[2]>LASTWIRE[w[0]]) LASTWIRE[w[0]]=w[2];
     if(w[2]>LASTWIRE[w[1]]) LASTWIRE[w[1]]=w[2]; });
-  /* a light appears when the first line naming it lands, half a
-     second after that line is read */
-  APP_T=ADD_SLOT.map(s2=>s2*STEP_MS+500);
+  /* a light appears four fifths of the way through the flight of
+     the first line naming it */
+  APP_T=ADD_SLOT.map(s2=>s2*STEP_MS+400);
   const ADD_LINE=new Array(N).fill(-1);
   LINES.forEach((ln,li)=>{
     if(READ_SLOT[li]===ADD_SLOT[ln.head]) ADD_LINE[ln.head]=li;
@@ -593,11 +590,16 @@ function buildData(data){
   LD=LIGHTS.map(l=>Math.hypot(l[8]-CTR,l[9]-CTR)); MAXLD=Math.max.apply(null,LD);
   DEPART=new Map();
   LINES.forEach((ln,li)=>{
-    let tgt=ln.head;
-    if(ADD_LINE[ln.head]!==li){
-      for(const nb of ln.nbrs){ if(ADD_LINE[nb]===li){ tgt=nb; break; } }
-    }
-    DEPART.set(li,{tau:READ_SLOT[li]*STEP_MS, idx:tgt});
+    const grp=[];
+    if(ADD_LINE[ln.head]===li) grp.push(ln.head);
+    for(const nb of ln.nbrs) if(ADD_LINE[nb]===li) grp.push(nb);
+    let tx, ty;
+    if(grp.length){
+      tx=0; ty=0;
+      for(const m of grp){ tx+=LIGHTS[m][1]+LIGHTS[m][6]; ty+=LIGHTS[m][2]+LIGHTS[m][7]; }
+      tx/=grp.length; ty/=grp.length;
+    } else { const hl=LIGHTS[ln.head]; tx=hl[1]+hl[6]; ty=hl[2]+hl[7]; }
+    DEPART.set(li,{tau:READ_SLOT[li]*STEP_MS, tx, ty});
   });
   for(const [li,d] of DEPART){
     let s=0;
