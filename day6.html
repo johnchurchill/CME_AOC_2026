@@ -637,6 +637,8 @@ function frame(now){
        keep the pins' top to bottom order, so the lines never
        cross: stacking wins if the two ever fight. */
     const ANG=[10, 6, -9];
+    let gT=SY([0,0]), gB=SY([0,2*CTR]);
+    if(gB-gT<140){ gT=36; gB=H-36; }
     let prev=null;
     order.forEach((k,i)=>{
       const py=pinPts[k][1];
@@ -647,7 +649,7 @@ function frame(now){
       if(ly>py-t2 && ly<py+t2) ly= (ly>=py) ? py+t2 : py-t2;
       if(ly<py-t15) ly=py-t15;
       if(ly>py+t15) ly=py+t15;
-      const lo= (i===0) ? 36 : prev+48, hi=H-36-48*(2-i);
+      const lo= (i===0) ? gT : prev+48, hi=gB-48*(2-i);
       ly=Math.min(Math.max(ly,lo),hi);
       labY[k]=ly; prev=ly;
     });
@@ -942,8 +944,8 @@ function rrect(x,y,w,h,r){ ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
 function introLayout(){
   const rx=Math.min(230, W*0.21), ry=54, cy=H*0.56, gap=26;
   return {btns:[
-    {label:"Run with John's input", action:"john", cx:W/2-rx-gap/2, cy, rx, ry},
-    {label:"Run with your input", action:"custom", cx:W/2+rx+gap/2, cy, rx, ry}]};
+    {label:"Use my puzzle input", action:"john", cx:W/2-rx-gap/2, cy, rx, ry},
+    {label:"Enter your puzzle input", action:"custom", cx:W/2+rx+gap/2, cy, rx, ry}]};
 }
 function drawIntro(now){
   let a;
@@ -965,6 +967,9 @@ function drawIntro(now){
     ctx.font="bold "+Math.round(Math.min(25,b.rx*0.115))+"px Arial,Helvetica,sans-serif";
     ctx.fillText(b.label, b.cx, b.cy+1);
   }
+  ctx.fillStyle="#ccc";
+  ctx.font=Math.round(H*0.021)+"px Arial,Helvetica,sans-serif";
+  ctx.fillText("This demo plays sound, so turn on your speakers.", W/2, L.btns[0].cy+L.btns[0].ry+42);
   ctx.globalAlpha=1;
 }
 function introTap(mx,my){
