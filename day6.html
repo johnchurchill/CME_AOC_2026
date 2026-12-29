@@ -72,10 +72,11 @@ function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0;
   let z=Math.imul(a^a>>>15,1|a); z=z+Math.imul(z^z>>>7,61|z)^z;
   return ((z^z>>>14)>>>0)/4294967296; }; }
 const STEP_MS=31;
+const BUILD_DELAY=1000;
 let READ_SLOT=[];
 /* add and settle slots, from the reading order */
 let ADJ=[], WIRES=[];
-let ADD_SLOT=[], LASTWIRE=[];
+let ADD_SLOT=[], LASTWIRE=[], APP_T=[];
 let SETTLE_SLOT=[];
 let MAX_SETTLE=0;
 let STREAM_END=0, IDENT_START=0, WAVE1_END=0, CZOOM_END=0, CHOLD_END=0,
@@ -140,7 +141,7 @@ let TGT=null;
 window.addEventListener("resize",()=>{ if(N) TGT=buildTargets(); });
 function baseCamera(t){
   if(t>=STREAM_END) return TGT[NL];
-  const D=Math.min(NL, t/STEP_MS+1), i=Math.floor(D), f=D-i;
+  const D=Math.min(NL, Math.max(0,t-BUILD_DELAY)/STEP_MS+1), i=Math.floor(D), f=D-i;
   const a=TGT[i], b=TGT[Math.min(NL,i+1)];
   return {cx:lerp(a.cx,b.cx,f), cy:lerp(a.cy,b.cy,f), scale:lerp(a.scale,b.scale,f)};
 }
@@ -177,10 +178,11 @@ function zfAt(t){
 /* a light's grid position at time t */
 function gridPos(i,t){
   const l=LIGHTS[i];
-  const st=SETTLE_SLOT[i]*STEP_MS;
+  const bt2=Math.max(0,t-BUILD_DELAY);
+  const st=Math.max(SETTLE_SLOT[i]*STEP_MS, APP_T[i]);
   let gx,gy;
-  if(t<st){ gx=l[1]+l[6]; gy=l[2]+l[7]; }
-  else if(t<st+650){ const e=ease((t-st)/650);
+  if(bt2<st){ gx=l[1]+l[6]; gy=l[2]+l[7]; }
+  else if(bt2<st+650){ const e=ease((bt2-st)/650);
     gx=lerp(l[1]+l[6],l[1],e); gy=lerp(l[2]+l[7],l[2],e); }
   else { gx=l[1]; gy=l[2]; }
   if(t>=PINS_END && t<FLIP_END){ const fp=tumblePos(l,t); gx=fp[0]; gy=fp[1]; }
@@ -217,7 +219,7 @@ cv.addEventListener("pointermove",e=>{ mouseX=e.clientX; mouseY=e.clientY;
   if(scrubbing) seekTo(e.clientX);
   let hov=false;
   if(UI==="intro"){ const L=introLayout();
-    hov=L.btns.some(b=>((mouseX-b.cx)/b.rx)**2+((mouseY-b.cy)/b.ry)**2<=1); }
+    hov=L.btns.some(b=>Math.abs(mouseX-b.cx)<=b.rx && Math.abs(mouseY-b.cy)<=b.ry); }
   cv.style.cursor=hov?"pointer":"default"; });
 function endScrub(){ if(scrubbing){ scrubbing=false; T0=performance.now()-scrubT; } }
 cv.addEventListener("pointerup",endScrub);
@@ -237,6 +239,7 @@ function frame(now){
     requestAnimationFrame(frame);
     return;
   }
+  const BT=Math.max(0, t-BUILD_DELAY);
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
   const cam=cameraAt(t), ZF=zfAt(t);
@@ -247,7 +250,7 @@ function frame(now){
   const SY=p=>H/2+(p[1]-cam.cy)*cam.scale;
   const POS=new Array(N), VIS=new Array(N).fill(false);
   for(let i=0;i<N;i++){
-    if(t<ADD_SLOT[i]*STEP_MS) continue;
+    if(BT<APP_T[i]) continue;
     VIS[i]=true; POS[i]=gridPos(i,t);
   }
   const pinZoom= t<FLIP_END ? 0 : t>=TZOOM_END ? 1 : ease((t-FLIP_END)/2000);
@@ -258,9 +261,9 @@ function frame(now){
   /* wires, drawn once a line naming them has been read */
   ctx.lineWidth=1;
   for(const e of WIRES){
-    const bt=e[2]*STEP_MS;
-    if(t<bt || !VIS[e[0]] || !VIS[e[1]]) continue;
-    ctx.strokeStyle="rgba(150,175,200,"+(0.34*Math.min(1,(t-bt)/800)*(1-blueE)).toFixed(3)+")";
+    const wt=e[2]*STEP_MS+500;
+    if(BT<wt || !VIS[e[0]] || !VIS[e[1]]) continue;
+    ctx.strokeStyle="rgba(150,175,200,"+(0.34*Math.min(1,(BT-wt)/800)*(1-blueE)).toFixed(3)+")";
     ctx.beginPath(); ctx.moveTo(SX(POS[e[0]]),SY(POS[e[0]]));
     ctx.lineTo(SX(POS[e[1]]),SY(POS[e[1]])); ctx.stroke();
   }
@@ -273,10 +276,10 @@ function frame(now){
   for(let i=0;i<N;i++){
     if(!VIS[i]) continue;
     const l=LIGHTS[i], p=POS[i], sx=SX(p), sy=SY(p);
-    const st=SETTLE_SLOT[i]*STEP_MS;
-    const settledF= t<st ? 0 : t>=st+650 ? 1 : ease((t-st)/650);
-    const appear=Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/300);
-    const g=Math.round(lerp(255,64,Math.min(1,(t-ADD_SLOT[i]*STEP_MS)/5000)));
+    const st=Math.max(SETTLE_SLOT[i]*STEP_MS, APP_T[i]);
+    const settledF= BT<st ? 0 : BT>=st+650 ? 1 : ease((BT-st)/650);
+    const appear=Math.min(1,(BT-APP_T[i])/300);
+    const g=Math.round(lerp(255,64,Math.min(1,(BT-APP_T[i])/5000)));
     let r=g, gg=g, b=g;
     const bright=lerp(0.5,1,settledF)*appear;
     r=Math.round(r*bright); gg=Math.round(gg*bright); b=Math.round(b*bright);
@@ -337,7 +340,7 @@ function frame(now){
   ctx.textAlign="left"; ctx.textBaseline="alphabetic";
   for(let i=0;i<N;i++){
     if(!VIS[i]) continue;
-    const age=t-ADD_SLOT[i]*STEP_MS;
+    const age=BT-APP_T[i];
     if(age>=1000 || i===CENTER_IDX || i===TARGET_IDX) continue;
     ctx.fillStyle="rgba(255,255,255,"+(1-age/1000).toFixed(3)+")";
     ctx.fillText(LIGHTS[i][0], SX(POS[i])+4, SY(POS[i])-5);
@@ -360,16 +363,22 @@ function frame(now){
     ctx.font=Math.round(8*ZF)+"px ui-monospace,Menlo,monospace";
     ctx.fillText(ANSWER, SX(p)+15*ZF, SY(p)+8*ZF);
   }
-  /* the manual, medium green at the upper left, flowing off the bottom */
+  /* the manual, medium green at the upper left, flowing off the bottom.
+     It fades in over the second half of the opening second. Each line
+     flies to the loose spot of the light it names, and that light
+     appears exactly when the line lands. */
+  const listA= t<500 ? 0 : t<1000 ? (t-500)/500 : 1;
+  ctx.globalAlpha=alpha*listA;
   ctx.font="13px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
   let S=0;
   for(let j=0;j<TEXTS.length;j++){
     const d=DEPART.get(j);
     const y=LIST_TOP+j*LH-S;
-    if(d && t>=d.tau){
-      S+=LH*Math.min(1,(t-d.tau)/500);
-      if(t-d.tau<500){
-        const e=ease((t-d.tau)/500), sy0=d.startY+LH/2, tp=POS[d.idx]||gridPos(d.idx,t);
+    if(d && BT>=d.tau){
+      S+=LH*Math.min(1,(BT-d.tau)/500);
+      if(BT-d.tau<500){
+        const e=ease((BT-d.tau)/500), sy0=d.startY+LH/2, hl=LIGHTS[d.idx];
+        const tp=[hl[1]+hl[6], hl[2]+hl[7]];
         ctx.font=Math.max(4,13*(1-0.7*e)).toFixed(1)+"px ui-monospace,Menlo,monospace";
         ctx.fillStyle="rgb(60,179,113)";
         ctx.fillText(TEXTS[j], LIST_X+(SX(tp)-LIST_X)*e, sy0+(SY(tp)-sy0)*e);
@@ -379,6 +388,7 @@ function frame(now){
     }
     if(y>-LH && y<H+LH){ ctx.fillStyle="rgb(60,179,113)"; ctx.fillText(TEXTS[j], LIST_X, y+LH/2); }
   }
+  ctx.globalAlpha=alpha;
   ctx.restore();
   /* titles, the centre caption and the pin callouts, in screen space */
   ctx.textBaseline="middle";
@@ -527,6 +537,9 @@ function buildData(data){
     for(const nb of ln.nbrs) if(s<ADD_SLOT[nb]) ADD_SLOT[nb]=s; });
   WIRES.forEach(w=>{ if(w[2]>LASTWIRE[w[0]]) LASTWIRE[w[0]]=w[2];
     if(w[2]>LASTWIRE[w[1]]) LASTWIRE[w[1]]=w[2]; });
+  /* a light appears when the first line naming it lands, half a
+     second after that line is read */
+  APP_T=ADD_SLOT.map(s2=>s2*STEP_MS+500);
   SETTLE_SLOT=new Array(N).fill(-1);
   { const parent=LIGHTS.map((_,i)=>i), members=LIGHTS.map((_,i)=>[i]), locked=new Set();
     const bySlot=Array.from({length:NL},()=>[]);
@@ -552,7 +565,9 @@ function buildData(data){
       }
     } }
   MAX_SETTLE=Math.max.apply(null, SETTLE_SLOT);
-  STREAM_END=MAX_SETTLE*STEP_MS+700;
+  let settleEnd=0;
+  for(let i=0;i<N;i++) settleEnd=Math.max(settleEnd, Math.max(SETTLE_SLOT[i]*STEP_MS, APP_T[i])+650);
+  STREAM_END=BUILD_DELAY+settleEnd+700;
   IDENT_START=STREAM_END+300; WAVE1_END=IDENT_START+2000; CZOOM_END=IDENT_START+2500;
   CHOLD_END=CZOOM_END+3000; PULL_END=CHOLD_END+2500; PINS_END=PULL_END+2700;
   FLIP_END=PINS_END+2500; TZOOM_END=FLIP_END+2000; THOLD_END=TZOOM_END+2000;
@@ -650,6 +665,8 @@ function solveInput(text){
       return [id, c[0], c[1], p[0]-minX, p[1]-minY]; }),
     centerId, answer:"("+ans[0]+", "+ans[1]+")"}};
 }
+function rrect(x,y,w,h,r){ ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 /* the intro screen */
 function introLayout(){
   const rx=Math.min(230, W*0.21), ry=54, cy=H*0.56, gap=26;
@@ -670,8 +687,8 @@ function drawIntro(now){
   ctx.fillText("AOC Day 6 Demo", W/2, H*0.30);
   const L=introLayout();
   for(const b of L.btns){
-    const hov=((mouseX-b.cx)/b.rx)**2+((mouseY-b.cy)/b.ry)**2<=1;
-    ctx.beginPath(); ctx.ellipse(b.cx,b.cy,b.rx,b.ry,0,0,6.29);
+    const hov=Math.abs(mouseX-b.cx)<=b.rx && Math.abs(mouseY-b.cy)<=b.ry;
+    ctx.beginPath(); rrect(b.cx-b.rx, b.cy-b.ry, b.rx*2, b.ry*2, 16);
     ctx.fillStyle= hov ? "rgb(150,215,250)" : "rgb(110,195,245)"; ctx.fill();
     ctx.fillStyle="#08283f";
     ctx.font="bold "+Math.round(Math.min(25,b.rx*0.115))+"px Arial,Helvetica,sans-serif";
@@ -682,7 +699,7 @@ function drawIntro(now){
 function introTap(mx,my){
   const L=introLayout();
   for(const b of L.btns){
-    if(((mx-b.cx)/b.rx)**2+((my-b.cy)/b.ry)**2<=1){
+    if(Math.abs(mx-b.cx)<=b.rx && Math.abs(my-b.cy)<=b.ry){
       if(b.action==="john"){ UI="fadeout"; fadeT0=performance.now(); }
       else openPaste();
       return;
