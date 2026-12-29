@@ -112,7 +112,7 @@ const STREAM_END=MAX_SETTLE*STEP_MS+700;
 const RINGS_END=STREAM_END+3700;
 const CENTER_FLASH=STREAM_END+3400;
 const CZOOM_END=RINGS_END+2500;
-const CHOLD_END=CZOOM_END+6000;
+const CHOLD_END=CZOOM_END+3000;
 const PULL_END=CHOLD_END+2500;
 const PINS_END=PULL_END+2700;
 const FLIP_END=PINS_END+5000;
@@ -234,6 +234,17 @@ function endScrub(){ if(scrubbing){ scrubbing=false; T0=performance.now()-scrubT
 cv.addEventListener("pointerup",endScrub);
 cv.addEventListener("pointercancel",endScrub);
 const PIN_COLORS=["rgb(255,59,48)","rgb(50,205,50)","rgb(60,120,255)"];
+/* red concentric circles closing in on a light, from outside the window
+   all the way to the point: six rings, twice thick, on an 800ms cycle */
+function drawConcentric(sx,sy,t0,t){
+  const R0=Math.hypot(W,H)/2+60;
+  for(let k=0;k<6;k++){
+    const ph=((t-t0)/800 + k/6)%1;
+    ctx.beginPath(); ctx.arc(sx,sy,R0*Math.pow(1-ph,1.6)+2,0,6.29);
+    ctx.strokeStyle="rgba(255,59,48,"+(Math.sin(Math.PI*Math.min(1,ph*1.08))*0.85).toFixed(3)+")";
+    ctx.lineWidth=5; ctx.stroke();
+  }
+}
 function frame(now){
   if(T0===null) T0=now;
   const t= scrubbing ? scrubT : (now-T0)%CYCLE;
@@ -310,16 +321,15 @@ function frame(now){
     ctx.beginPath(); ctx.arc(sx,sy,radius,0,6.29);
     ctx.fillStyle="rgb("+r+","+gg+","+b+")"; ctx.fill();
   }
+  /* red circles closing in on the centre light as it is identified */
+  if(t>=RINGS_END && t<RINGS_END+3000 && VIS[CENTER_IDX]){
+    const p=POS[CENTER_IDX];
+    drawConcentric(SX(p), SY(p), RINGS_END, t);
+  }
   /* red circles closing in on light 2026 */
   if(t>=FLIP_END && t<RINGS2_END && VIS[TARGET_IDX]){
-    const p=POS[TARGET_IDX], sx=SX(p), sy=SY(p);
-    const R0=Math.hypot(W,H)/2+60;
-    for(let k2=0;k2<3;k2++){
-      const ph=((t-FLIP_END)/1600 + k2/3)%1;
-      ctx.beginPath(); ctx.arc(sx,sy,R0*Math.pow(1-ph,1.6)+2,0,6.29);
-      ctx.strokeStyle="rgba(255,59,48,"+(Math.sin(Math.PI*Math.min(1,ph*1.08))*0.85).toFixed(3)+")";
-      ctx.lineWidth=2.5; ctx.stroke();
-    }
+    const p=POS[TARGET_IDX];
+    drawConcentric(SX(p), SY(p), FLIP_END, t);
   }
   /* stream labels: the light's ID, its base just northeast of the point */
   ctx.font="10px ui-monospace,Menlo,monospace";
