@@ -471,6 +471,8 @@ function frame(now){
     let r=g, gg=g, b=g;
     const bright=lerp(0.5,1,settledF)*appear;
     r=Math.round(r*bright); gg=Math.round(gg*bright); b=Math.round(b*bright);
+    /* never darker than #888 once a light has faded in */
+    if(appear>=1 && r<136){ r=136; gg=136; b=136; }
     /* rainbow identification waves: a train of eight rings, each
        keeping its own colour, starts beyond the border of the grid and
        travels in on the light being identified. Rings land on the
