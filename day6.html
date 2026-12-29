@@ -629,7 +629,7 @@ function frame(now){
      lines never cross. */
   const pinPts=[0,1,2].map(k=>{ const p=gridPos(PIN_IDX[k],t); return [SX(p), SY(p)]; });
   const order=[0,1,2].sort((a,b)=>pinPts[a][1]-pinPts[b][1]);
-  const labY={};
+  const labY={}, labX={};
   {
     /* each label is offset from its pin's height so the leader
        line runs at a deliberate angle between 2 and 15 degrees,
@@ -637,12 +637,16 @@ function frame(now){
        keep the pins' top to bottom order, so the lines never
        cross: stacking wins if the two ever fight. */
     const ANG=[10, 6, -9];
+    const gridL=SX([0,0]);
     let gT=SY([0,0]), gB=SY([0,2*CTR]);
     if(gB-gT<140){ gT=36; gB=H-36; }
     let prev=null;
     order.forEach((k,i)=>{
       const py=pinPts[k][1];
-      const x0=28+ctx.measureText("Point "+(k+1)+"!").width+12;
+      const w=ctx.measureText("Point "+(k+1)+"!").width;
+      let lx=gridL-26-w; if(lx<12) lx=12;
+      labX[k]=lx;
+      const x0=lx+w+12;
       const dx=Math.max(60, pinPts[k][0]-x0);
       let ly=py-Math.tan(ANG[i]*Math.PI/180)*dx;
       const t2=Math.tan(2*Math.PI/180)*dx, t15=Math.tan(15*Math.PI/180)*dx;
@@ -659,7 +663,7 @@ function frame(now){
     const a=(pinF[k]*tf*alpha).toFixed(3);
     const col=PIN_COLORS[k].replace("rgb","rgba").replace(")",","+a+")");
     const label="Point "+(k+1)+"!";
-    const ly=labY[k], lx=28;
+    const ly=labY[k], lx=labX[k];
     ctx.fillStyle=col;
     ctx.fillText(label, lx, ly);
     const x0=lx+ctx.measureText(label).width+12, y0=ly;
