@@ -101,7 +101,7 @@ function prof(t,t0,t1,ramp){
   return R/total;
 }
 function tumblePos(l,t){
-  const ms=(t-PINS_END)*2;
+  const ms=prof((t-PINS_END)*2, 0, 5000, 1000)*5000;
   const E=x=>ease(x<0?0:x>1?1:x);
   const th=4*Math.PI*prof(ms,0,5000,250);
   const ph= 2*Math.PI*prof(ms,0,1400,200)
@@ -365,10 +365,10 @@ function frame(now){
   }
   /* the manual, medium green at the upper left, flowing off the
      bottom. It slides in from the left over half a second, with no
-     fade. Each line flies to the middle of the group of lights its
-     arrival introduces, shrinking and fading as it goes, and those
-     lights appear while the line is still faintly visible over the
-     spot, just before it vanishes. */
+     fade. Each line flies to the loose spot of the light it heads,
+     shrinking and fading as it goes, and that light appears while
+     the line is still visible over the spot, just before it
+     vanishes. Neighbour lights wait for their own lines. */
   const listA= t<2000 ? 0 : 1;
   ctx.globalAlpha=alpha*listA;
   let SLIDEX=-280;
@@ -385,7 +385,7 @@ function frame(now){
         const pr=(BT-d.tau)/500, e=ease(pr), sy0=d.startY+LH/2;
         const tp=[d.tx, d.ty];
         ctx.font=Math.max(4,13*(1-0.7*e)).toFixed(1)+"px ui-monospace,Menlo,monospace";
-        ctx.fillStyle="rgba(60,179,113,"+(1-pr).toFixed(3)+")";
+        ctx.fillStyle="rgba(60,179,113,"+(1-pr*pr*pr).toFixed(3)+")";
         ctx.fillText(TEXTS[j], LIST_X+(SX(tp)-LIST_X)*e, sy0+(SY(tp)-sy0)*e);
         ctx.font="13px ui-monospace,Menlo,monospace";
       }
@@ -543,8 +543,9 @@ function buildData(data){
   WIRES.forEach(w=>{ if(w[2]>LASTWIRE[w[0]]) LASTWIRE[w[0]]=w[2];
     if(w[2]>LASTWIRE[w[1]]) LASTWIRE[w[1]]=w[2]; });
   /* a light appears four fifths of the way through the flight of
-     the first line naming it */
-  APP_T=ADD_SLOT.map(s2=>s2*STEP_MS+400);
+     its own line, the line it heads. The 109 lights with no line of
+     their own ride in with the first line that names them. */
+  APP_T=LIGHTS.map((l,ix)=>((l[3]>=0 ? READ_SLOT[l[3]] : ADD_SLOT[ix]))*STEP_MS+400);
   const ADD_LINE=new Array(N).fill(-1);
   LINES.forEach((ln,li)=>{
     if(READ_SLOT[li]===ADD_SLOT[ln.head]) ADD_LINE[ln.head]=li;
@@ -590,16 +591,8 @@ function buildData(data){
   LD=LIGHTS.map(l=>Math.hypot(l[8]-CTR,l[9]-CTR)); MAXLD=Math.max.apply(null,LD);
   DEPART=new Map();
   LINES.forEach((ln,li)=>{
-    const grp=[];
-    if(ADD_LINE[ln.head]===li) grp.push(ln.head);
-    for(const nb of ln.nbrs) if(ADD_LINE[nb]===li) grp.push(nb);
-    let tx, ty;
-    if(grp.length){
-      tx=0; ty=0;
-      for(const m of grp){ tx+=LIGHTS[m][1]+LIGHTS[m][6]; ty+=LIGHTS[m][2]+LIGHTS[m][7]; }
-      tx/=grp.length; ty/=grp.length;
-    } else { const hl=LIGHTS[ln.head]; tx=hl[1]+hl[6]; ty=hl[2]+hl[7]; }
-    DEPART.set(li,{tau:READ_SLOT[li]*STEP_MS, tx, ty});
+    const hl=LIGHTS[ln.head];
+    DEPART.set(li,{tau:READ_SLOT[li]*STEP_MS, tx:hl[1]+hl[6], ty:hl[2]+hl[7]});
   });
   for(const [li,d] of DEPART){
     let s=0;
