@@ -39,6 +39,10 @@ function resolveOrder(){
 }
 const POINTS=resolveOrder();
 const SHOVEL=POINTS[POINTS.length-1];
+const DAG_EDGES=[]; { const seen=new Set([SHOVEL]), stack=[SHOVEL];
+  while(stack.length){ const p=stack.pop();
+    for(const q of p.parentPts){ DAG_EDGES.push([p,q]);
+      if(!seen.has(q)){ seen.add(q); stack.push(q); } } } }
 function camTarget(k,W,H){
   const pts=POINTS.slice(0,k);
   let cx=0, cy=0;
@@ -92,6 +96,7 @@ function frame(now){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
   const cam=cameraAt(t);
+  const ZF = t<SHOVEL_T ? 1 : t>=ZOOM_END ? 5 : lerp(1,5,ease((t-SHOVEL_T)/3000));
   if(cam){
     let alpha=1;
     if(t>HOLD_END) alpha=Math.max(0,1-(t-HOLD_END)/1500);
@@ -110,27 +115,35 @@ function frame(now){
         ctx.beginPath(); ctx.moveTo(SX(p),SY(p)); ctx.lineTo(SX(q),SY(q)); ctx.stroke();
       }
     }
+    /* the SHOVEL dependency DAG, traced in green once SHOVEL is found */
+    if(t>=SHOVEL_T){
+      const ga=(Math.min(1,(t-SHOVEL_T)/600)*0.9).toFixed(3);
+      ctx.strokeStyle="rgba(46,230,107,"+ga+")"; ctx.lineWidth=2;
+      ctx.beginPath();
+      for(const e of DAG_EDGES){ ctx.moveTo(SX(e[0]),SY(e[0])); ctx.lineTo(SX(e[1]),SY(e[1])); }
+      ctx.stroke();
+    }
     /* points: 3px, white at birth, fading to light gray over 5 seconds */
     for(let i=0;i<k;i++){
       const p=POINTS[i], age=t-i*STEP_MS;
       const sx=SX(p), sy=SY(p), shovel=p.name==="SHOVEL";
-      ctx.beginPath(); ctx.arc(sx,sy,3,0,6.29);
+      ctx.beginPath(); ctx.arc(sx,sy,3*ZF,0,6.29);
       if(shovel) ctx.fillStyle="#ff3b30";
       else { const g=Math.round(lerp(255,176,Math.min(1,age/5000)));
              ctx.fillStyle="rgb("+g+","+g+","+g+")"; }
       ctx.fill();
-      if(shovel){ ctx.beginPath(); ctx.arc(sx,sy,6+2*Math.sin(now/280),0,6.29);
+      if(shovel){ ctx.beginPath(); ctx.arc(sx,sy,(6+2*Math.sin(now/280))*ZF,0,6.29);
         ctx.strokeStyle="rgba(255,59,48,0.55)"; ctx.lineWidth=1.5; ctx.stroke(); }
     }
     /* labels: shown at birth, fade to fully transparent over 1 second.
        The SHOVEL label never fades. */
-    ctx.font="11px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
+    ctx.font=Math.round(11*ZF)+"px ui-monospace,Menlo,monospace"; ctx.textBaseline="middle";
     for(let i=0;i<k;i++){
       const p=POINTS[i], age=t-i*STEP_MS, shovel=p.name==="SHOVEL";
       if(!shovel && age>=1000) continue;
       const la=shovel?1:1-age/1000;
       ctx.fillStyle=shovel?"rgba(255,59,48,1)":"rgba(255,255,255,"+la.toFixed(3)+")";
-      ctx.fillText(p.name, SX(p)+8, SY(p)-1);
+      ctx.fillText(p.name, SX(p)+8*ZF, SY(p)-1);
     }
     ctx.restore();
   }
