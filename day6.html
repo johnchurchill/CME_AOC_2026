@@ -451,7 +451,7 @@ function frame(now){
   for(const e of WIRES){
     const wt=e[2]*STEP_MS+400;
     if(BT<wt || !VIS[e[0]] || !VIS[e[1]]) continue;
-    ctx.strokeStyle="rgba(150,175,200,"+(0.34*Math.min(1,(BT-wt)/800)*(1-blueE)).toFixed(3)+")";
+    ctx.strokeStyle="rgba(136,136,136,"+(Math.min(1,(BT-wt)/800)*(1-blueE)).toFixed(3)+")";
     ctx.beginPath(); ctx.moveTo(SX(POS[e[0]]),SY(POS[e[0]]));
     ctx.lineTo(SX(POS[e[1]]),SY(POS[e[1]])); ctx.stroke();
   }
@@ -464,30 +464,33 @@ function frame(now){
   for(let i=0;i<N;i++){
     if(!VIS[i]) continue;
     const l=LIGHTS[i], p=POS[i], sx=SX(p), sy=SY(p);
-    const st=Math.max(SETTLE_SLOT[i]*STEP_MS, APP_T[i]);
-    const settledF= BT<st ? 0 : BT>=st+650 ? 1 : ease((BT-st)/650);
     const appear=Math.min(1,(BT-APP_T[i])/300);
-    const g=Math.round(lerp(255,64,Math.min(1,(BT-APP_T[i])/5000)));
+    const g=Math.round(lerp(255,136,Math.min(1,Math.max(0,(BT-APP_T[i]-300)/5000))));
     let r=g, gg=g, b=g;
-    const bright=lerp(0.5,1,settledF)*appear;
-    r=Math.round(r*bright); gg=Math.round(gg*bright); b=Math.round(b*bright);
-    /* never darker than #888 once a light has faded in */
-    if(appear>=1 && r<136){ r=136; gg=136; b=136; }
+    r=Math.round(r*appear); gg=Math.round(gg*appear); b=Math.round(b*appear);
     /* rainbow identification waves: a train of eight rings, each
        keeping its own colour, starts beyond the border of the grid and
        travels in on the light being identified. Rings land on the
        target one after another, so the lit rings dwindle to three,
        then two, then one, then none. A light is lit only while a ring
        is passing over it: hard on, hard off, dark rings between. */
-    if(t>=IDENT_START && t<WAVE1_END && i!==CENTER_IDX){
-      const base=(MAXDC+S_RING)-(MAXDC+8*S_RING)*qProg((t-IDENT_START)/2000);
-      const u=(DC[i]-base)/S_RING, j=Math.round(u);
-      if(j>=0 && j<8 && Math.abs(u-j)<=1/6){ const c=PALETTE[j%6]; r=c[0]; gg=c[1]; b=c[2]; }
+    if(t>=IDENT_START && t<WAVE1_END){
+      let lit=false;
+      if(i!==CENTER_IDX){
+        const base=(MAXDC+S_RING)-(MAXDC+8*S_RING)*qProg((t-IDENT_START)/2000);
+        const u=(DC[i]-base)/S_RING, j=Math.round(u);
+        if(j>=0 && j<8 && Math.abs(u-j)<=1/6){ const c=PALETTE[j%6]; r=c[0]; gg=c[1]; b=c[2]; lit=true; }
+      }
+      if(!lit){ r=Math.round(r*0.22); gg=Math.round(gg*0.22); b=Math.round(b*0.22); }
     }
-    if(t>=FLIP_END && t<FLIP_END+2000 && i!==TARGET_IDX){
-      const base=(MAXDT+S_RING)-(MAXDT+8*S_RING)*qProg((t-FLIP_END)/2000);
-      const u=(DT[i]-base)/S_RING, j=Math.round(u);
-      if(j>=0 && j<8 && Math.abs(u-j)<=1/6){ const c=PALETTE[j%6]; r=c[0]; gg=c[1]; b=c[2]; }
+    if(t>=FLIP_END && t<FLIP_END+2000){
+      let lit2=false;
+      if(i!==TARGET_IDX){
+        const base=(MAXDT+S_RING)-(MAXDT+8*S_RING)*qProg((t-FLIP_END)/2000);
+        const u=(DT[i]-base)/S_RING, j=Math.round(u);
+        if(j>=0 && j<8 && Math.abs(u-j)<=1/6){ const c=PALETTE[j%6]; r=c[0]; gg=c[1]; b=c[2]; lit2=true; }
+      }
+      if(!lit2){ r=Math.round(r*0.22); gg=Math.round(gg*0.22); b=Math.round(b*0.22); }
     }
     if(i===CENTER_IDX){
       const cf= t<WAVE1_END ? 0 : t<PULL_END ? Math.min(1,(t-WAVE1_END)/250) : 0;
@@ -502,7 +505,7 @@ function frame(now){
       if(morphE>0 && l[10]===0){ const f=1-morphE;
         r=Math.round(r*f); gg=Math.round(gg*f); b=Math.round(b*f); }
     }
-    let radius=3*ZF*lerp(0.73,1,settledF);
+    let radius=3*ZF;
     if(i===CENTER_IDX){
       const cf2= t<WAVE1_END ? 0 : t<PULL_END ? Math.min(1,(t-WAVE1_END)/250) : 0;
       if(cf2>0) radius*=lerp(1, 2-Math.cos(now/280), cf2);
